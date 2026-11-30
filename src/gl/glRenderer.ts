@@ -12,7 +12,26 @@ import type { Pickup } from '../world/types';
 import { Biome, Bridge, CHUNK_SAMPLES, DX } from '../world/types';
 import type { World } from '../world/world';
 import { Bike3D, disposeObject } from './bike3d';
-import { MxScene } from '../mx/scene';
+import type { MxScene } from '../mx/scene';
+
+/**
+ * v2.85: the 3D motocross scene (and its model loader) is a separate download, fetched a moment
+ * after the game has started, or right away when a 3D circuit is coming: the first launch is lighter.
+ */
+let MxSceneCtor: typeof MxScene | null = null;
+let mxLoading: Promise<void> | null = null;
+function loadMx(): Promise<void> {
+  if (!mxLoading)
+    mxLoading = import('../mx/scene')
+      .then((m) => {
+        MxSceneCtor = m.MxScene;
+      })
+      .catch(() => {
+        mxLoading = null; // offline hiccup: try again later
+      });
+  return mxLoading;
+}
+setTimeout(() => void loadMx(), 4000);
 import type { BikeModel } from '../bikes';
 import type { Opponent } from '../ai';
 import { BridgeBuilder } from './bridges';
@@ -497,6 +516,7 @@ export class GLRenderer {
     if (w !== this.world) this.setWorld(w);
     const b = game.bike;
     // ---- motocross track: 3D view once the camera has swung half-way round
+    if (!MxSceneCtor && w.mxZones.length) void loadMx(); // a 3D circuit is coming up
     const mxT = game.state === 'title' ? 0 : game.mxT;
     const use3d = mxT >= 0.5;
     if (!this.mxFade) {
@@ -510,7 +530,11 @@ export class GLRenderer {
         this.mx.dispose(this.scene);
         this.mx = null;
       }
-      if (!this.mx) this.mx = new MxScene(game.mxCircuit, PRESETS[this.quality].trees);
+      if (!this.mx && !MxSceneCtor) void loadMx();
+      if (!this.mx && MxSceneCtor) this.mx = new MxSceneCtor(game.mxCircuit, PRESETS[this.quality].trees);
+    }
+    // the 3D scene is still downloading: the side view carries on meanwhile (a split second)
+    if (use3d && this.mx) {
       this.mxOn = true;
       this.syncRivals(game, 0, true);
       this.mx.render(this.renderer, game, dt, this.bike3d, this.rivals, this.W / this.H, (1 - mxT) * 2);

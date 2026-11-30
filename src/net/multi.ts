@@ -1,4 +1,9 @@
-import Peer, { DataConnection, PeerOptions } from 'peerjs';
+import type Peer from 'peerjs';
+import type { DataConnection, PeerOptions } from 'peerjs';
+
+/** v2.85: the network library is only downloaded when multiplayer is used (lighter start). */
+let PeerCtor: typeof Peer | null = null;
+const loadPeer = (): Promise<typeof Peer> => (PeerCtor ? Promise.resolve(PeerCtor) : import('peerjs').then((m) => (PeerCtor = m.default)));
 import type { Difficulty, ModeId } from '../modes';
 import type { RegionId } from '../world/regions';
 
@@ -181,6 +186,10 @@ export class Multi {
 
   /** Create a room; resolves with its code. */
   host(next: StageSettings): Promise<string> {
+    return loadPeer().then(() => this.hostNow(next));
+  }
+  private hostNow(next: StageSettings): Promise<string> {
+    const Peer = PeerCtor!;
     this.isHost = true;
     return new Promise((resolve, reject) => {
       const tryOpen = (attempt: number) => {
@@ -258,6 +267,10 @@ export class Multi {
 
   /** Join a room by its code (a few tries: the host may be reconnecting). */
   join(code: string, onTry?: (n: number) => void): Promise<void> {
+    return loadPeer().then(() => this.joinNow(code, onTry));
+  }
+  private joinNow(code: string, onTry?: (n: number) => void): Promise<void> {
+    const Peer = PeerCtor!;
     this.isHost = false;
     const clean = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     return new Promise((resolve, reject) => {

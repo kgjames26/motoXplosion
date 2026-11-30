@@ -62,6 +62,58 @@ if (profile.mxKind === 'tricks') profile.mxKind = 'time'; // the Figures event i
 let lastCircuitMode: ModeId = profile.mode;
 settings.region = 'alpes';
 const saveP = () => saveProfile(profile);
+
+/**
+ * v2.85: the cruising ride in progress is written down every few seconds (and when the game goes to
+ * the background). If the phone closes the game, the next launch banks what the ride had earned.
+ * It is wiped as soon as the ride is banked normally, so nothing is ever paid twice.
+ */
+const PENDING_KEY = 'mx.cruise.pending';
+let pendingT = 0;
+function writePending(): void {
+  if (mp.inStage) return;
+  const so = game.cruiseSoFar();
+  if (!so || (so.total <= 0 && so.score <= 0)) return;
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify({ ...so, region: game.region }));
+  } catch {
+    /* storage unavailable */
+  }
+}
+function clearPending(): void {
+  pendingT = 0;
+  try {
+    localStorage.removeItem(PENDING_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+/** Next launch: bank a ride the phone cut short. */
+function bankPending(): void {
+  let p: { total?: number; score?: number; region?: RegionId } | null = null;
+  try {
+    p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null');
+  } catch {
+    p = null;
+  }
+  clearPending();
+  if (!p) return;
+  const total = Math.max(0, Math.floor(Number(p.total) || 0));
+  const score = Math.max(0, Math.floor(Number(p.score) || 0));
+  if (score > 0 && p.region) {
+    const key = bestKey('cruising', p.region);
+    if (score > (profile.best[key] ?? 0)) profile.best[key] = score;
+  }
+  if (total <= 0) {
+    saveP();
+    return;
+  }
+  profile.coins += total;
+  profile.totalEarned += total;
+  saveP();
+  refreshTitle();
+  setTimeout(() => toast(`💰 Ta dernière balade a été interrompue : ses ${total.toLocaleString('fr-FR')} pièces ont été gardées !`), 1500);
+}
 import { MX_CIRCUITS } from './mx/track';
 const renderer = new GLRenderer($('app'), settings.quality);
 /** Circuit currently picked for the selected mode and world. */
@@ -779,6 +831,7 @@ function start(): void {
   renderer.setPlayerModel(model, outfit());
   audio.setElectric(!!model.electric);
   game.pseudo = settings.pseudo.trim();
+  clearPending();
   game.newRun(runOpts());
   renderer.render(game, 0, true);
   show('none');
@@ -983,6 +1036,7 @@ const OVER_TITLES: Record<string, string> = {
 
 /** Bank the run: coins, records, circuit medals. Shows the results when asked. */
 function finishRun(display: boolean): void {
+  clearPending();
   const r = game.result;
   if (!r) return;
   const mode = game.mode;
@@ -1276,8 +1330,12 @@ function syncCruise(): void {
   $('ctl-cruise-v').textContent = game.cruiseTarget > 0 ? `${Math.round(game.cruiseTarget * KMH)}` : 'CRUISE';
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause();
+  if (document.hidden) {
+    writePending();
+    pause();
+  }
 });
+window.addEventListener('pagehide', writePending);
 window.addEventListener('resize', () => renderer.resize());
 window.addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 200));
 // Landscape only: turning the phone to portrait pauses the run (the rotate screen covers it).
@@ -1476,6 +1534,11 @@ function frame(now: number): void {
   controls.setStickMode(game.mxT >= 0.5 && game.state !== 'title');
   game.update(dt);
   tickTimers(dt);
+  // v2.85: the cruising ride written down every 4 s
+  if (game.mode === 'cruising' && game.state === 'playing' && (pendingT += dt) > 4) {
+    pendingT = 0;
+    writePending();
+  }
   const ev = game.consumeEvents();
   syncCruise();
   if (ev.cruise !== undefined) vibrate(ev.cruise ? [20, 30, 40] : 30);
@@ -1541,6 +1604,9 @@ function frame(now: number): void {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+
+// v2.85: a cruising ride the phone cut short is banked now
+bankPending();
 
 // ---------------------------------------------------------------- PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

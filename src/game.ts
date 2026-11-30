@@ -1472,6 +1472,16 @@ export class Game {
     this.events.stunt = true;
   }
 
+  /**
+   * v2.85: what the cruising ride in progress has earned so far (saved as it goes, so a game
+   * closed by the phone does not lose the ride). Null outside a cruising ride.
+   */
+  cruiseSoFar(): { total: number; score: number } | null {
+    if (this.mode !== 'cruising' || (this.state !== 'playing' && this.state !== 'paused')) return null;
+    const r = this.payout('quit');
+    return { total: r.total, score: r.score };
+  }
+
   /** Coins earned for the run, by line, and the mode score. */
   private payout(reason: OverReason): RunResult {
     const lines: { label: string; coins: number }[] = [];
