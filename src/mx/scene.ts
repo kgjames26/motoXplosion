@@ -316,16 +316,19 @@ export class MxScene {
       this.grass.color.set(th.ground.tint);
     } else
       loader.load(`${BASE}res/${th.ground.tex}.webp`, (t) => {
+        if (this.disposed) return void t.dispose();
         t.colorSpace = THREE.SRGBColorSpace;
         this.useMap(this.grass, t, th.ground.rep);
         this.grass.color.set(th.ground.tint);
       });
     loader.load(`${BASE}res/${th.track.tex}.webp`, (t) => {
+      if (this.disposed) return void t.dispose();
       t.colorSpace = THREE.SRGBColorSpace;
       this.useMap(this.dirt, t, 1);
       this.dirt.color.set(th.track.tint);
     });
     loader.load(`${BASE}res/pano/${th.pano}.webp`, (t) => {
+      if (this.disposed) return void t.dispose();
       t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = THREE.MirroredRepeatWrapping;
       t.repeat.set(4, 1);
@@ -403,7 +406,7 @@ export class MxScene {
     this.earth.color.set(th.track.tint).lerp(new THREE.Color(0xffffff), 0.6);
     void loadRuts().then((d) => {
       const c = d?.circuits.find((x) => x.id === MX_CIRCUITS[this.circuit].id);
-      if (!d || !c || mxCircuit !== this.circuit || c.rows !== Math.ceil(MX_LEN / d.ds)) return;
+      if (this.disposed || !d || !c || mxCircuit !== this.circuit || c.rows !== Math.ceil(MX_LEN / d.ds)) return;
       this.buildEarth({ ds: d.ds, dn: d.dn, n0: d.n0, cols: d.cols, rows: c.rows, d: b64(c.d), s: b64(c.s) });
     });
   }
@@ -961,6 +964,7 @@ export class MxScene {
    */
   private loadKit(): void {
     new GLTFLoader().load(KIT_URL, (gltf) => {
+      if (this.disposed) return;
       gltf.scene.updateMatrixWorld(true);
       const mats = new Map<string, THREE.Material>();
       type Piece = { mat: string; pos: Float32Array; uv: Float32Array | null; box: THREE.Box3 };
@@ -1295,6 +1299,44 @@ export class MxScene {
     const y = at(0);
     const [, oy] = bike.pointWorld(0, 0);
     this.blobs.add(pose.x - Math.sin(pose.th) * n, y, pose.z + Math.cos(pose.th) * n, pose.th, (at(0.7) - at(-0.7)) / 1.4, oy - zone.h0 - y - 0.5);
+  }
+
+  /** v2.84: set once the scene is freed (late loads then do nothing). */
+  private disposed = false;
+
+  /**
+   * v2.84: free everything the circuit put on the graphics card (geometries, materials, textures,
+   * the shadow map). Cruising visits a new 3D circuit every few kilometres: without this, each
+   * visit stacked a whole circuit in GPU memory and, after a long ride, phones closed the game.
+   */
+  dispose(main: THREE.Scene): void {
+    if (this.disposed) return;
+    this.release(main);
+    this.disposed = true;
+    const textures = new Set<THREE.Texture>();
+    const materials = new Set<THREE.Material>();
+    const grab = (v: unknown) => {
+      if (v && (v as THREE.Texture).isTexture) textures.add(v as THREE.Texture);
+    };
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.geometry) m.geometry.dispose();
+      if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
+      const mat = m.material as THREE.Material | THREE.Material[] | undefined;
+      if (mat) for (const x of Array.isArray(mat) ? mat : [mat]) materials.add(x);
+      const light = o as THREE.DirectionalLight;
+      if (light.isLight && light.shadow) light.shadow.dispose();
+    });
+    for (const m of [this.dirt, this.grass, this.earth]) materials.add(m);
+    for (const m of materials) {
+      for (const v of Object.values(m)) grab(v);
+      const u = (m as THREE.ShaderMaterial).uniforms;
+      if (u) for (const k of Object.keys(u)) grab(u[k]?.value);
+      m.dispose();
+    }
+    grab(this.scene.background);
+    for (const t of textures) t.dispose();
+    this.scene.clear();
   }
 
   /** Give the bikes back to the 2.5D scene. */

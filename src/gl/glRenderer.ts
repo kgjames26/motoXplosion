@@ -507,7 +507,7 @@ export class GLRenderer {
     this.mxFade.style.opacity = String(clamp(1 - Math.abs(mxT - 0.5) * 4.5, 0, 1) * (mxT > 0 && mxT < 1 ? 1 : 0));
     if (use3d) {
       if (this.mx && this.mx.circuit !== game.mxCircuit) {
-        this.mx.release(this.scene);
+        this.mx.dispose(this.scene);
         this.mx = null;
       }
       if (!this.mx) this.mx = new MxScene(game.mxCircuit, PRESETS[this.quality].trees);
@@ -520,7 +520,11 @@ export class GLRenderer {
     }
     if (this.mxOn) {
       this.mxOn = false;
-      this.mx?.release(this.scene);
+      // v2.84: cruising rides on for kilometres before the next 3D circuit: free this one now
+      if (game.mode === 'cruising' && this.mx) {
+        this.mx.dispose(this.scene);
+        this.mx = null;
+      } else this.mx?.release(this.scene);
       this.bike3d.lane = -0.25;
       for (const [o, b3] of this.rivals) b3.lane = -0.25 + o.lane;
       snap = true;
