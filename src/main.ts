@@ -852,6 +852,35 @@ async function immersive(): Promise<void> {
   }
 }
 
+/**
+ * v2.87: back from another app, Android may leave the status bar (a dark band at the top) or drop
+ * the browser's fullscreen. Fullscreen can only be asked for on a tap, so the first tap after the
+ * return brings it back. In the Play Store app this happens only when the page really lost height.
+ */
+let fsBeforeHide = false;
+const viewportShrunk = () => innerHeight < Math.min(screen.width, screen.height) - 4;
+function restoreFullscreen(): void {
+  if (IN_APP) {
+    if (isFullscreen() || !viewportShrunk()) return;
+    const el = document.documentElement as FsEl;
+    try {
+      const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.();
+      void p?.catch(() => {});
+    } catch {
+      /* refused */
+    }
+  } else if (!isFullscreen()) void immersive();
+  setTimeout(() => renderer.resize(), 400);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    fsBeforeHide = IN_APP || isFullscreen();
+    return;
+  }
+  setTimeout(() => renderer.resize(), 300);
+  if (fsBeforeHide) addEventListener('pointerdown', restoreFullscreen, { once: true, capture: true });
+});
+
 /** Haptic feedback (Android; iOS browsers do not expose vibration). */
 let lastBuzz = 0;
 function vibrate(p: number | number[], minGap = 0): void {
