@@ -1,5 +1,10 @@
 import { KMH } from './units';
 import './style.css';
+import { firstLaunch, initI18n, openLangPicker } from './i18n';
+
+// v2.95: the page is translated as it is drawn (French when no other language is chosen)
+void initI18n();
+if (firstLaunch()) setTimeout(() => openLangPicker(true), 300);
 import { Audio } from './audio/audio';
 import { loadAssets } from './assets';
 import { Game, setMxPhysics } from './game';
@@ -766,6 +771,7 @@ function bindSettings(): void {
       for (const o of $('set-mxphys').querySelectorAll('.layout-opt')) o.classList.toggle('selected', o === b);
     });
   }
+  $('set-lang').addEventListener('click', () => openLangPicker(false));
   ($('set-vibration') as HTMLInputElement).addEventListener('change', (e) => {
     settings.vibration = (e.target as HTMLInputElement).checked;
     saveSettings(settings);
