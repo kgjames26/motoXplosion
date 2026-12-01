@@ -95,6 +95,8 @@ export interface RunResult {
   /** v2.26 motocross event and trick score. */
   mx?: MxKind;
   tricks?: number;
+  /** v2.97: falls during the run (défi du jour). */
+  falls?: number;
 }
 
 export interface RunOptions {
@@ -1685,7 +1687,7 @@ export class Game {
       lines.push({ label: 'Arrivée en wheeling (+10 %)', coins: Math.max(1, Math.round(base * 0.1)) });
     }
     const total = lines.reduce((a, l) => a + l.coins, 0);
-    return { reason, lines, total, score, scoreLabel, newRecord: false, standings, place, time, medal, circuit: this.circuit || undefined, mx: this.mxKind ?? undefined, tricks: this.mxKind === 'tricks' ? this.mxScore : undefined };
+    return { reason, lines, total, score, scoreLabel, newRecord: false, standings, place, time, medal, circuit: this.circuit || undefined, mx: this.mxKind ?? undefined, tricks: this.mxKind === 'tricks' ? this.mxScore : undefined, falls: this.falls };
   }
 
   /** End this run after a short delay (the message is read first), unless a new run started meanwhile. */

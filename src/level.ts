@@ -41,6 +41,7 @@ export function xpOf(p: Profile): number {
   let xp = Math.max(0, p.totalEarned || 0) * COIN_XP;
   for (const r of Object.values(p.circuits ?? {})) xp += MEDAL_XP[r?.medal ?? 0] ?? 0;
   xp += (p.flips ?? 0) * FLIP_XP;
+  xp += p.daily?.xp ?? 0; // v2.97 défi du jour
   return Math.floor(xp);
 }
 

@@ -46,6 +46,8 @@ export interface Profile {
   envolTop?: { d: number; date: string; bike: string }[];
   /** v2.86: flips (saltos) landed since this version, they count for the rider level. Absent in older saves. */
   flips?: number;
+  /** v2.97 Défi du jour: last day it was won (YYYY-MM-DD), days in a row, experience it gave. Absent in older saves. */
+  daily?: { last: string; streak: number; xp: number };
 }
 
 const KEY = 'mx.profile.v1';

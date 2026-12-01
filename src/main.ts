@@ -31,6 +31,7 @@ import { COLLECTORS, collectorOwned, levelOf, xpOf, type Collector } from './lev
 import { openCollector } from './holo';
 import { openSticker } from './stickerView';
 import { revealStickers } from './gift';
+import { claimDaily, dailyOf, doneToday, GOAL_TEXT, goalMet, streakNow, type Daily } from './daily';
 import {
   CIRCUITS,
   CircuitMode,
@@ -168,11 +169,15 @@ const circuitOf = (mode: ModeId = profile.mode) => profile.circuitSel[`${mode}:$
 /** The motocross circuit of the selected world (1..5): each world has its own. */
 const mxCircuitOf = () => Math.max(1, MX_CIRCUITS.findIndex((c) => c.id === settings.region) + 1);
 const onCross = () => profile.crossSel && !isSolo(profile.mode);
+/** v2.97 Défi du jour: its tile is the selection on the home screen (not saved), and the run it started. */
+let dailySel = false;
+let dailyRun: Daily | null = null;
 const MX_EVENTS: { id: 'time' | 'tricks' | 'race'; name: string; icon: string; desc: string }[] = [
   { id: 'time', name: 'Time attack', icon: '<svg viewBox="0 0 48 36" aria-hidden="true"><circle cx="24" cy="20" r="12"/><path d="M24 20v-7M24 20l5 3M20 4h8M24 4v4"/></svg>', desc: 'Un seul tour, départ arrêté : bats ton propre chrono. Or, argent ou bronze selon le temps.' },
   { id: 'race', name: 'Course', icon: '<svg viewBox="0 0 48 36" aria-hidden="true"><path d="M10 32V4M10 6h26l-5 7 5 7H10"/><path d="M18 6v14M26 6v14M10 13h24"/></svg>', desc: 'Deux tours contre 7 pilotes qui freinent, se penchent et prennent la corde. Monte sur le podium.' },
 ];
 const runOpts = () => ({ mx: onCross() ? profile.mxKind : null, region: isSolo(profile.mode) ? ('alpes' as RegionId) : onCross() ? ('cross' as RegionId) : settings.region, mode: onCross() ? (profile.mxKind === 'race' ? ('course' as ModeId) : ('enduro' as ModeId)) : profile.mode, model: bikeById(profile.bike), spec: upgradedSpec(bikeById(profile.bike), profile.upgrades[profile.bike]), tyres: profile.tyres, difficulty: onCross() || profile.mode === 'fuite' ? ('facile' as Difficulty) : profile.difficulty, circuit: onCross() ? mxCircuitOf() : circuitOf(), mxCircuit: onCross() ? mxCircuitOf() - 1 : 0, cruiseControl: profile.gear.includes('cruise') });
+const dailyOpts = (d: Daily) => ({ ...runOpts(), mx: null, region: d.region, mode: d.mode as ModeId, difficulty: d.difficulty, circuit: d.circuit, mxCircuit: 0 });
 const outfit = () => outfitById(profile.outfit);
 const game = new Game({ ...runOpts(), mode: 'cruising', difficulty: 'facile', calm: true });
 renderer.setPlayerModel(game.model, outfit());
@@ -339,7 +344,15 @@ const medalIco = (m: number) => `<i class="medal-ico" style="--m:${MEDAL_COLORS[
 
 function updateBest(): void {
   const mode = profile.mode;
-  if (onCross()) {
+  const dt = $('mode-daily');
+  const today = doneToday(profile);
+  dt.classList.toggle('done', today);
+  dt.querySelector('.medals')!.innerHTML = today ? '<span>Réussi</span>' : `<i class="coin-ico"></i>${dailyOf().reward}`;
+  if (dailySel) {
+    const st = streakNow(profile);
+    $('best-title').textContent = st ? `${st} 🔥` : '—';
+    $('best-title').parentElement!.firstChild!.textContent = 'SÉRIE ';
+  } else if (onCross()) {
     const k = profile.mxKind;
     const r = profile.circuits[circuitKey(k === 'race' ? 'course' : 'enduro', 'cross', mxCircuitOf(), 'facile')];
     const txt = k === 'time' ? (r?.time !== undefined ? fmtTime(r.time) : '—') : k === 'tricks' ? (profile.best.mxtricks ? `${profile.best.mxtricks} saltos` : '—') : r?.place ? `${r.place}${r.place === 1 ? 're' : 'e'} place` : '—';
@@ -395,14 +408,18 @@ function refreshTitle(): void {
   xc.title = crossOpen() ? 'Circuit 3D' : `Termine ${CROSS_UNLOCK} niveaux dans l'univers pour débloquer le Circuit 3D`;
   const cross = onCross();
   // the motocross circuit of the world is one more mode, the last of the strip
-  for (const el of $('modes').querySelectorAll<HTMLElement>('.mode-card[data-mode]')) el.classList.toggle('selected', !cross && el.dataset.mode === profile.mode);
-  $('mode-cross').classList.toggle('selected', cross);
+  for (const el of $('modes').querySelectorAll<HTMLElement>('.mode-card[data-mode]')) el.classList.toggle('selected', !dailySel && !cross && el.dataset.mode === profile.mode);
+  $('mode-cross').classList.toggle('selected', !dailySel && cross);
+  $('mode-daily').classList.toggle('selected', dailySel);
   const m = MODES.find((x) => x.id === profile.mode)!;
   // cruising crosses every world: no world is picked (a tap on one goes to its circuits)
-  for (const el of $('regions').querySelectorAll<HTMLElement>('.world-card')) el.classList.toggle('selected', !isSolo(profile.mode) && el.dataset.region === settings.region);
+  for (const el of $('regions').querySelectorAll<HTMLElement>('.world-card')) el.classList.toggle('selected', !dailySel && !isSolo(profile.mode) && el.dataset.region === settings.region);
   $('world-all').classList.toggle('hidden', m.id !== 'cruising');
-  $('mode-desc').textContent = cross ? `${MX_CIRCUITS[mxCircuitOf() - 1].name} · ${MX_EVENTS.find((e) => e.id === profile.mxKind)!.desc}` : m.description;
-  buildMxCircuits(cross);
+  if (dailySel) {
+    const d = dailyOf();
+    $('mode-desc').innerHTML = `<span class="dl-where"><b>${REGIONS[d.region].name}</b> · <span>${MODES.find((x) => x.id === d.mode)!.name}</span> ${d.circuit} · <span>${WEATHER_NAMES[diffIndex(d.difficulty)]}</span></span><span class="dl-goal">${GOAL_TEXT[d.goal]}</span>`;
+  } else $('mode-desc').textContent = cross ? `${MX_CIRCUITS[mxCircuitOf() - 1].name} · ${MX_EVENTS.find((e) => e.id === profile.mxKind)!.desc}` : m.description;
+  buildMxCircuits(cross && !dailySel);
   updateBest();
 }
 
@@ -426,13 +443,19 @@ function buildMxCircuits(show: boolean): void {
 function buildModes(): void {
   $('modes').innerHTML =
     MODES.filter((m) => !isSolo(m.id)).map((m) => `<button class="mode-card" data-mode="${m.id}">${MODE_ICONS[m.id]}<b>${m.name}</b><small>${MODE_SHORT[m.id]}</small><span class="medals"></span></button>`).join('') +
-    `<button class="mode-card" id="mode-cross"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M4 30c6 0 8-12 14-12s6 8 12 8 6-14 14-14"/><path d="M4 33h40"/></svg><b>Circuit 3D</b><small>Style MXGP</small><span class="medals"></span></button>`;
+    `<button class="mode-card" id="mode-cross"><svg viewBox="0 0 48 36" aria-hidden="true"><path d="M4 30c6 0 8-12 14-12s6 8 12 8 6-14 14-14"/><path d="M4 33h40"/></svg><b>Circuit 3D</b><small>Style MXGP</small><span class="medals"></span></button>` +
+    `<button class="mode-card daily" id="mode-daily"><svg viewBox="0 0 48 36" aria-hidden="true"><rect x="9" y="6" width="30" height="27" rx="4"/><path d="M9 14h30M17 3v6M31 3v6"/><path d="M18 23l4 4 8-8"/></svg><b>Défi du jour</b><small></small><span class="medals"></span><i class="daily-dot"></i></button>`;
+  $('mode-daily').addEventListener('click', () => {
+    dailySel = true;
+    refreshTitle();
+  });
   $('mode-cross').addEventListener('click', () => {
     if (!crossOpen()) {
       toast(`🔒 Circuit 3D : termine ${CROSS_UNLOCK} niveaux dans l'univers (${Math.min(universeDone(), CROSS_UNLOCK)}/${CROSS_UNLOCK}).`);
       return;
     }
     profile.crossSel = true;
+    dailySel = false;
     if (isSolo(profile.mode)) profile.mode = 'enduro';
     saveP();
     refreshTitle();
@@ -442,6 +465,7 @@ function buildModes(): void {
     el.addEventListener('click', () => {
       profile.mode = (el as HTMLElement).dataset.mode as ModeId;
       profile.crossSel = false;
+      dailySel = false;
       lastCircuitMode = profile.mode;
       saveP();
       refreshTitle();
@@ -591,6 +615,7 @@ function buildRegions(): void {
         return;
       }
       settings.region = id as RegionId;
+      dailySel = false;
       // worlds are for the circuits: leaving cruising when one is picked
       if (isSolo(profile.mode)) profile.mode = 'enduro';
       saveP();
@@ -909,7 +934,8 @@ function start(): void {
   audio.setElectric(!!model.electric);
   game.pseudo = settings.pseudo.trim();
   clearPending();
-  game.newRun(runOpts());
+  dailyRun = dailySel && !isSolo(profile.mode) ? dailyOf() : null;
+  game.newRun(dailyRun ? dailyOpts(dailyRun) : runOpts());
   renderer.render(game, 0, true);
   show('none');
 }
@@ -1056,6 +1082,7 @@ $('sleep-settings').addEventListener('click', () => openSettings('sleep'));
 
 function play(): void {
   if (asleep()) return show('sleep');
+  if (dailySel) return start();
   if (onCross() && !crossOpen()) return refreshTitle();
   if (onCross()) return start();
   if (isCircuitMode(profile.mode)) openCircuits();
@@ -1125,7 +1152,22 @@ function finishRun(display: boolean): void {
   const stickersBefore = ownedIds(profile.circuits);
   const levelBefore = levelNow().level;
   profile.flips = (profile.flips ?? 0) + game.mxFlips; // v2.86: saltos count for the rider level
-  if (isCircuitMode(mode) && r.circuit) {
+  // v2.97: the défi du jour saves nothing on its circuit, it pays once a day when its goal is met
+  const daily = dailyRun && mode === dailyRun.mode && game.region === dailyRun.region && r.circuit === dailyRun.circuit ? dailyRun : null;
+  if (daily) {
+    if (!goalMet(daily, r)) unlockMsg = `📅 ${tf('Défi raté : {}', GOAL_TEXT[daily.goal])}`;
+    else {
+      const won = claimDaily(profile, daily);
+      if (!won) unlockMsg = `📅 ${tr('Défi déjà réussi aujourd’hui, reviens demain !')}`;
+      else {
+        for (const l of won.lines) {
+          r.lines.push(l);
+          r.total += l.coins;
+        }
+        unlockMsg = `📅 ${tr('Défi du jour réussi !')}<br>🔥 ${tf('Série : {}', won.streak)}`;
+      }
+    }
+  } else if (isCircuitMode(mode) && r.circuit) {
     const key = circuitKey(mode, game.region, r.circuit, game.difficulty);
     const old = profile.circuits[key] ?? { medal: 0, done: false };
     if (r.reason === 'finish') {
@@ -1220,10 +1262,10 @@ function finishRun(display: boolean): void {
   $('over-lines').innerHTML = r.lines.map((l) => `<li><span>${l.label}</span><b>+${l.coins}</b></li>`).join('') || '<li><span>Rien cette fois</span><b>0</b></li>';
   $('over-total').textContent = `+${r.total}`;
   $('over-wallet').textContent = profile.coins.toLocaleString('fr-FR');
-  const canNext = !r.mx && isCircuitMode(mode) && r.reason === 'finish' && !!r.circuit && r.circuit < CIRCUITS;
+  const canNext = !daily && !r.mx && isCircuitMode(mode) && r.reason === 'finish' && !!r.circuit && r.circuit < CIRCUITS;
   // same level again, under another weather (the ones already open)
   const ow = $('over-weather');
-  const others = !r.mx && mode !== 'fuite' && isCircuitMode(mode) && r.reason === 'finish' && r.circuit ? DIFF_ORDER.filter((d) => d !== game.difficulty && diffUnlocked(mode, r.circuit!, d)) : [];
+  const others = !daily && !r.mx && mode !== 'fuite' && isCircuitMode(mode) && r.reason === 'finish' && r.circuit ? DIFF_ORDER.filter((d) => d !== game.difficulty && diffUnlocked(mode, r.circuit!, d)) : [];
   ow.classList.toggle('hidden', !others.length);
   ow.innerHTML = others.map((d) => `<button class="btn-secondary wx-retry" data-d="${d}">${WEATHER_ICONS[diffIndex(d)]} REJOUER · ${WEATHER_NAMES[diffIndex(d)].toUpperCase()}</button>`).join('');
   $('btn-next').classList.toggle('hidden', !canNext);
@@ -1367,7 +1409,7 @@ $('btn-circuits-back').addEventListener('click', () => {
 });
 $('btn-again').addEventListener('click', () => {
   // replay the same circuit (finishing moved the selection to the next one)
-  if (game.circuit) profile.circuitSel[`${game.mode}:${game.region}`] = game.circuit;
+  if (game.circuit && !dailyRun) profile.circuitSel[`${game.mode}:${game.region}`] = game.circuit;
   start();
 });
 $('over-weather').addEventListener('click', (e) => {
@@ -1383,7 +1425,7 @@ $('btn-next').addEventListener('click', () => {
   start();
 });
 $('btn-restart').addEventListener('click', () => {
-  if (game.circuit) profile.circuitSel[`${game.mode}:${game.region}`] = game.circuit;
+  if (game.circuit && !dailyRun) profile.circuitSel[`${game.mode}:${game.region}`] = game.circuit;
   start();
 });
 $('btn-resume').addEventListener('click', resume);
