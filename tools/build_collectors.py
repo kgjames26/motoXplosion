@@ -2,9 +2,10 @@
 
 Each collector of src/collectors.json is 2-3 pictures of the posters ({frames: [[vol, cell], ...]})
 that the game swaps as the phone tilts (lenticular card). Same grids as tools/build_stickers.py.
-Pictures made on purpose (Gemini): art/source/collectors/KK.png|jpg|webp (KK = 01..20) is one wide
-image holding the card's frames side by side, same framing (triptych); when it exists it replaces
-the poster crops of that card, split into as many equal panels as the card has steps.
+Pictures made on purpose (Gemini) replace the poster crops of a card (KK = 01..20):
+  art/source/collectors/KK-1.png, KK-2.png, KK-3.png  one picture per step (png/jpg/webp), or
+  art/source/collectors/KK.png                          one wide picture, steps side by side.
+They are centre-cropped to a 5:4 card and resized to 1000 px wide.
 Output, per collector K:
   public/res/stickers/cK-F.webp  frame F at the poster's resolution (viewer, gift reveal)
   public/res/stickers/tcK.webp   220 px square thumbnail of the first frame (album)
@@ -33,8 +34,19 @@ cols = json.loads((ROOT / 'src/collectors.json').read_text())
 SRC = ROOT / 'art/source/collectors'
 for k, c in enumerate(cols):
     crops = []
-    own = next((p for e in ('png', 'jpg', 'jpeg', 'webp') for p in [SRC / f'{k + 1:02d}.{e}'] if p.exists()), None)
-    if own:
+    find = lambda stem: next((p for e in ('png', 'jpg', 'jpeg', 'webp') for p in [SRC / f'{stem}.{e}'] if p.exists()), None)
+    n = len(c['steps'])
+    parts = [find(f'{k + 1:02d}-{f + 1}') for f in range(n)]
+    own = find(f'{k + 1:02d}')
+    if all(parts):
+        for p in parts:
+            im = Image.open(p).convert('RGB')
+            w, h = im.size
+            cw, ch = (w, round(w * 0.8)) if w * 0.8 <= h else (round(h * 1.25), h)
+            im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch))
+            crops.append(im.resize((1000, 800), Image.LANCZOS))
+        own = True
+    elif own:
         im = Image.open(own).convert('RGB')
         n = len(c['steps'])
         pw = im.width // n
