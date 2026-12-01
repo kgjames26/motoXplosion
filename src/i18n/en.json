@@ -71,6 +71,7 @@
 "CHUTE  +{} s": "CRASH  +{0} s",
 "CHUTE !": "CRASH!",
 "CHUTES": "CRASHES",
+"CIRCUITS": "TRACKS",
 "CONTRÔLE {}  {}": "CHECKPOINT {0}  {1}",
 "Canyon Rouge": "Red Canyon",
 "Cartographie moteur": "Engine mapping",
