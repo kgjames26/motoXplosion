@@ -959,16 +959,35 @@ export class Game {
     });
   }
 
-  /** Apply a network pose (smoothed toward it). */
+  /** v2.89: last network pose received per player, when, and its spin rate (for prediction). */
+  private netSnaps = new Map<string, { s: PlayerState; t: number; w: number }>();
+
+  /**
+   * Apply a network pose. v2.89: the pose is predicted forward from its age (speed, gravity in the
+   * air, spin) instead of chasing a pose that stays still between two packets: the other riders
+   * move smoothly, without the stop-and-go of the old version.
+   */
   applyRemote(s: PlayerState, dt: number): void {
     const o = this.opponents.find((q) => q.netId === s.id);
     if (!o) return;
     const b = o.bike;
-    const k = Math.min(1, dt * 14);
-    const far = Math.abs(s.x - b.x) > 6;
-    b.x = far ? s.x : b.x + (s.x - b.x) * k;
-    b.y = far ? s.y : b.y + (s.y - b.y) * k;
-    b.angle += wrapAngle(s.a - b.angle) * k;
+    const now = performance.now() / 1000;
+    let snap = this.netSnaps.get(s.id);
+    if (!snap || snap.s !== s) {
+      const w = snap ? wrapAngle(s.a - snap.s.a) / Math.max(0.03, now - snap.t) : 0;
+      snap = { s, t: now, w: clamp(w, -14, 14) };
+      this.netSnaps.set(s.id, snap);
+    }
+    const age = Math.min(0.25, now - snap.t);
+    const gy = 9.81 * GRAVITY_SCALE;
+    const px = s.x + s.vx * age;
+    const py = s.y + s.vy * age - (s.g ? 0 : 0.5 * gy * age * age);
+    const pa = s.a + (s.g ? 0 : snap.w * age);
+    const k = 1 - Math.exp(-dt * 12);
+    const far = Math.abs(px - b.x) > 8 || Math.abs(py - b.y) > 5;
+    b.x = far ? px : b.x + (px - b.x) * k;
+    b.y = far ? py : b.y + (py - b.y) * k;
+    b.angle += wrapAngle(pa - b.angle) * k;
     b.vx = s.vx;
     b.vy = s.vy;
     b.rear.s += (s.rs - b.rear.s) * k;

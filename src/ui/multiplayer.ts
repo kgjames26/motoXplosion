@@ -231,7 +231,7 @@ export class MultiUI {
     const g = this.h.game;
     if (g.state === 'playing' && !this.finished) {
       this.sendT += dt;
-      if (this.sendT > 1 / 12) {
+      if (this.sendT > 1 / 20) { // v2.89: 20 Hz (was 12), smoother on a local network
         m.sendState(g.netState(m.myId), this.sendT);
         this.sendT = 0;
       }

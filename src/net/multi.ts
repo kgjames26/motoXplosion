@@ -569,12 +569,12 @@ export class Multi {
 
   // ---------------------------------------------------------------- both
 
-  /** My live state (throttled by the caller); the host relays everyone's at ~12 Hz. */
+  /** My live state (throttled by the caller); the host relays everyone's at ~20 Hz (v2.89). */
   sendState(s: PlayerState, dt: number): void {
     if (this.isHost) {
       this.states.set(this.myId, s);
       this.relayT += dt;
-      if (this.relayT > 1 / 12) {
+      if (this.relayT > 1 / 20) {
         this.relayT = 0;
         this.send({ t: 'states', s: [...this.states.values()] });
       }
