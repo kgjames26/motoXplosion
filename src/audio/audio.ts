@@ -275,8 +275,26 @@ export class Audio {
   resumeAll(): void {
     if (!this.ctx || !this.suspended) return;
     this.suspended = false;
+    if (this.hidden) return; // still in the background: background(false) brings the sound back
     void this.ctx.resume();
     if (this.current) this.tracks[this.current]?.play();
+  }
+
+  /**
+   * v2.90: the game goes to the background (app minimised, another app, screen off): every sound
+   * stops, menus included; it comes back with the game unless the pause screen keeps it off.
+   */
+  private hidden = false;
+  background(hidden: boolean): void {
+    this.hidden = hidden;
+    if (!this.ctx) return;
+    if (hidden) {
+      for (const t of Object.values(this.tracks)) t?.pause();
+      void this.ctx.suspend();
+    } else if (!this.suspended) {
+      void this.ctx.resume();
+      if (this.current) this.tracks[this.current]?.play();
+    }
   }
 
   /** Rain loop level (0 = dry, ~0.35 = light, 1 = heavy), faded. */

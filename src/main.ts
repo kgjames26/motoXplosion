@@ -1418,6 +1418,7 @@ function syncCruise(): void {
   $('ctl-cruise-v').textContent = game.cruiseTarget > 0 ? `${Math.round(game.cruiseTarget * KMH)}` : 'CRUISE';
 }
 document.addEventListener('visibilitychange', () => {
+  audio.background(document.hidden); // v2.90: no sound while the game is minimised
   if (document.hidden) {
     writePending();
     pause();
