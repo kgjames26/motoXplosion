@@ -1168,78 +1168,148 @@ export class Generator {
   }
 
   /**
-   * v2.86 course: a big tabletop, announced with its speed window (shown on screen like the cruising
-   * jumps). No pit, no trap: too slow lands on the flat table, in the window lands softly on the long
-   * landing ramp (whose foot rounds off into the run-out), too fast flies past it, lands hard
-   * and loses speed (see Game: course hard landings). The window follows the bike expected on this
-   * circuit, so full throttle is too fast: the speed has to be measured. An uphill run-up brings
-   * back the height the landing gives away.
+   * v2.86 course: a big jump, announced with its speed window (shown on screen like the cruising
+   * jumps). No pit, no trap: too slow lands on the flat (table, plateau), in the window lands softly
+   * on the long landing ramp (whose foot rounds off into the run-out), too fast flies past it, lands
+   * hard and loses speed (see Game: course hard landings). The window follows the bike expected on
+   * this circuit, so full throttle is too fast: the speed has to be measured.
+   * v2.88: many kinds, every one drawn with its own numbers — big table, poppy kicker (steep, high,
+   * short), mellow kicker (flat, low, long), step-down (the landing table lies lower), step-up (it
+   * lies higher), long table (a "triple"), and a combo of two jumps in a row. The kicker's curve, the
+   * landing slope and its rounded foot, and the run-up all vary too.
    */
   private bigTable(d: number): Segment[] {
+    const r = this.rng;
+    type Kind = 'table' | 'poppy' | 'mellow' | 'stepDown' | 'stepUp' | 'long' | 'combo';
+    const kinds: Kind[] = ['table', 'poppy', 'mellow', 'stepDown', 'stepUp', 'long', 'combo'];
+    const kind = r.weighted(kinds, [3, 2, 2, 2, 1.2 + d, 0.6 + d * 2, 0.8 + d]);
+    if (kind === 'combo') {
+      const a = this.bigJump(r.weighted(['table', 'poppy', 'mellow', 'stepDown'] as Kind[], [2, 1, 1, 1]), d * 0.8, false);
+      const b = this.bigJump(r.weighted(['table', 'poppy', 'stepUp', 'long'] as Kind[], [2, 1, 1, d]), d, true);
+      return [...a, this.flat(r.range(10, 22)), ...b];
+    }
+    return this.bigJump(kind, d, true);
+  }
+
+  private bigJump(kind: 'table' | 'poppy' | 'mellow' | 'stepDown' | 'stepUp' | 'long' | 'combo', d: number, runUp: boolean): Segment[] {
     const r = this.rng;
     const g = 9.81 * GRAVITY_SCALE;
     const vexp = expectedBike(this.circuit || 1).spec.maxSpeed; // m/s
     const k = this.hard / (1.05 * 1.5 * 1.1);
-    const Hk = (r.range(2.7, 3.1) + d * 1.6) * k; // kicker height (3 → 4.7 m): bigger further on
-    const th = r.range(0.3, 0.34); // ~18° lip
-    const Ht = Hk - 0.1; // the table top, just under the lip
-    const tp = Math.tan(r.range(0.34, 0.4)); // landing ramp (~20°)
+    // kicker height, lip angle, landing slope, and the table's level against the lip (+ = higher)
+    let Hk = (r.range(2.5, 3.3) + d * 1.6) * k;
+    let th = r.range(0.29, 0.36);
+    let tp = Math.tan(r.range(0.3, 0.42));
+    let dz = -0.1;
+    let loF = 0.56 + d * 0.06; // the slow end of the window, share of the expected bike's top speed
+    switch (kind) {
+      case 'poppy':
+        Hk *= r.range(0.75, 0.95);
+        th = r.range(0.42, 0.52);
+        tp = Math.tan(r.range(0.4, 0.5));
+        loF -= 0.06;
+        break;
+      case 'mellow':
+        Hk *= r.range(0.6, 0.8);
+        th = r.range(0.2, 0.26);
+        tp = Math.tan(r.range(0.22, 0.3));
+        loF += 0.04;
+        break;
+      case 'stepDown':
+        dz = -r.range(0.8, 1.6) * k;
+        Hk *= r.range(0.85, 1.0);
+        loF += 0.03;
+        break;
+      case 'stepUp':
+        dz = r.range(0.7, 1.4) * k;
+        th = r.range(0.4, 0.5);
+        loF += 0.02;
+        break;
+      case 'long':
+        Hk *= r.range(1.05, 1.25);
+        loF += r.range(0.08, 0.14);
+        break;
+    }
     const lip = (v: number) => Math.sqrt(Math.max(4, v * v - 2 * g * Hk * 1.15)); // speed left at the lip
+    const lo = vexp * loF;
+    // step-up: the upper plateau must be reachable at the slow end; its face stands a few metres
+    // after the lip (a short lower table first), so the slow end lands just past its top
+    let g0 = 0;
+    if (dz > 0) {
+      const vl = lip(lo);
+      const vy = vl * Math.sin(th);
+      if (vy * vy - 2 * g * dz < 0.5) dz = Math.max(0.3, ((vy * vy - 1) / (2 * g)) * 0.8);
+      const t = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * g * dz))) / g;
+      g0 = clamp(vl * Math.cos(th) * t - dz / 0.75 - 3, 2, 6);
+    }
+    const Ht = Hk + dz; // the table / plateau
+    const face = Math.abs(dz) < 0.3 ? 1.5 : Math.abs(dz) / (dz > 0 ? 0.75 : 0.9); // length of the step between lip and table
+    /** the ground after the lip (x from the lip, ramp starting at dxt) */
+    const ground = (x: number, dxt: number): number => {
+      if (x < g0) return Hk - 0.1;
+      if (x - g0 < face) return Hk + dz * ((x - g0) / face);
+      if (x <= dxt) return Ht;
+      return Ht - tp * (x - dxt);
+    };
     /** where a jump at approach speed v touches down, and how hard (speed into the ground, m/s) */
     const land = (v: number, dxt: number): { x: number; n: number } => {
       const vl = lip(v);
       const vx = vl * Math.cos(th);
       const vy = vl * Math.sin(th);
-      for (let x = 0.2; x < 160; x += 0.2) {
+      for (let x = 0.2; x < 180; x += 0.2) {
         const t = x / vx;
         const y = Hk + vy * t - 0.5 * g * t * t;
-        const onRamp = x > dxt;
-        if (y <= (onRamp ? Ht - tp * (x - dxt) : Ht)) {
+        if (y <= ground(x, dxt)) {
           const vyl = vy - g * t;
-          const ang = Math.atan2(-vyl, vx) - (onRamp ? Math.atan(tp) : 0);
+          const slope = x < g0 ? 0 : x - g0 < face ? dz / face : x <= dxt ? 0 : -tp;
+          const ang = Math.atan2(-vyl, vx) + Math.atan(slope);
           return { x, n: Math.hypot(vx, vyl) * Math.sin(ang) };
         }
       }
-      return { x: 160, n: 99 };
+      return { x: 180, n: 99 };
     };
-    const lo = vexp * (0.58 + d * 0.06);
-    const dxt = Math.max(6, land(lo, 1e9).x); // the table ends where the slow end of the window lands
+    const dxt = Math.max(g0 + face + 4, land(lo, 1e9).x); // the table ends where the slow end of the window lands
     let hi = lo + 2;
     while (hi < vexp * 1.02 && land(hi + 0.25, dxt).n < 7.2) hi += 0.25; // soft landings only
-    const Lr = Math.max(12, land(hi * 1.1, dxt).x - dxt + 6); // a little past the window still meets the ramp
-    const R = 9; // rounded foot of the landing
+    const Lr = Math.max(10, land(hi * 1.1, dxt).x - dxt + r.range(4, 9)); // a little past the window still meets the ramp
+    const R = r.range(6, 14); // rounded foot of the landing
+    const pw = r.range(1.3, 2.0); // kicker curve
+    const Lk = (pw * Hk) / Math.tan(th);
+    const xa = Lk, xd = xa + dxt, xe = xd + Lr, xf = xe + R;
+    const len = xf + r.range(10, 18);
     const hE = Ht - tp * (Lr - 1); // foot of the straight ramp (its top is rounded over 2 m)
     const bottom = hE - (tp * R) / 2;
-    const rise = Math.max(0, -bottom - 1); // height given back by the run-up
-    const run = Math.max(40, rise / 0.07);
-    const Lk = (1.6 * Hk) / Math.tan(th);
-    const xa = Lk, xb = xa + 1.5, xd = xa + dxt, xe = xd + Lr, xf = xe + R;
-    const len = xf + 14;
-    return [
-      { len: run, shape: (t) => rise * ease(t / run), props: 0.6 },
-      this.flat(r.range(22, 30)),
-      {
-        len,
-        shape: (t) => {
-          if (t < xa) return Hk * Math.pow(t / xa, 1.6);
-          if (t < xb) return Hk - (Hk - Ht) * ((t - xa) / (xb - xa));
-          if (t < xd) return Ht;
-          if (t < xe) {
-            const u = t - xd;
-            return u < 2 ? Ht - (tp * u * u) / 4 : Ht - tp - tp * (u - 2);
-          }
-          if (t < xf) {
-            const u = t - xe;
-            return hE - tp * (u - (u * u) / (2 * R));
-          }
-          return bottom;
-        },
-        surface: () => Surface.Dirt,
-        noPickup: [[0, len]],
-        onStart: (x0) => this.world.marks.push({ x0, x1: x0 + xa, kind: 'kicker', vmin: Math.round(lo * KMH), vmax: Math.round(hi * KMH) }),
-        props: 0.3,
+    const segs: Segment[] = [];
+    // a run-up gives back the height the landing takes away (more or less steep)
+    const rise = runUp ? Math.max(0, -bottom - r.range(0.5, 2.5)) : 0;
+    if (rise > 0.5) {
+      const run = Math.max(35, rise / r.range(0.055, 0.09));
+      segs.push({ len: run, shape: (t) => rise * ease(t / run), props: 0.6 });
+    }
+    segs.push(this.flat(r.range(20, 32)), {
+      len,
+      shape: (t) => {
+        if (t < xa) return Hk * Math.pow(t / xa, pw);
+        const x = t - xa;
+        if (x < g0) return Hk - 0.1 * Math.min(1, x / 1.5);
+        if (x - g0 < face) return g0 > 0 ? Hk - 0.1 + (dz + 0.1) * ease((x - g0) / face) : Hk + dz * ease(x / face);
+        if (x <= dxt) return Ht;
+        if (t < xe) {
+          const u = t - xd;
+          return u < 2 ? Ht - (tp * u * u) / 4 : Ht - tp - tp * (u - 2);
+        }
+        if (t < xf) {
+          const u = t - xe;
+          return hE - tp * (u - (u * u) / (2 * R));
+        }
+        return bottom;
       },
-    ];
+      surface: () => Surface.Dirt,
+      noPickup: [[0, len]],
+      onStart: (x0) => this.world.marks.push({ x0, x1: x0 + xa, kind: 'kicker', vmin: Math.round(lo * KMH), vmax: Math.round(hi * KMH) }),
+      props: 0.3,
+    });
+    return segs;
   }
 
   /** v2.26: the motocross track as one segment of the 2D world (height along its path). */

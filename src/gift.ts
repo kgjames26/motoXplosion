@@ -3,7 +3,8 @@ import { VOLUMES, type Card } from './album';
 /**
  * v2.82: winning a sticker. A gift box fills the screen; every tap spins it faster (the spin
  * slows down on its own), and once it has turned enough it bursts open: the sticker pops out
- * with rays and fireworks. Several stickers won at once are opened one after the other.
+ * with rays and fireworks. Several stickers won at once are opened one after the other, or all
+ * together (v2.88: TOUT OUVRIR shows them all at once, in a grid, under fireworks).
  */
 interface GiftAudio {
   giftTap(n: number): void;
@@ -35,7 +36,7 @@ function next(where: (c: Card) => string, audio: GiftAudio): void {
   const root = document.createElement('div');
   root.className = 'gift-ov';
   root.innerHTML = `<canvas class="gift-fx"></canvas>
-<div class="gift-head"><b>${card.vol ? 'NOUVEL AUTOCOLLANT !' : '★ NOUVEAU COLLECTOR !'}</b><small>Tapote le cadeau pour l’ouvrir</small></div>
+<div class="gift-head"><b>${card.vol ? 'NOUVEL AUTOCOLLANT !' : '★ NOUVEAU COLLECTOR !'}</b><small>Tapote le cadeau pour l’ouvrir</small>${left ? `<button class="btn-secondary gift-all">🎁 TOUT OUVRIR (${left + 1})</button>` : ''}</div>
 <div class="gift-stage">
   <div class="gift-glow"></div>
   <div class="gift-box"><div class="gift-cube">
@@ -119,6 +120,14 @@ function next(where: (c: Card) => string, audio: GiftAudio): void {
   root.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (!opened && (e.target as HTMLElement).closest('.gift-all')) {
+      // v2.88: every gift waiting, opened at once
+      closed = true;
+      cancelAnimationFrame(raf);
+      root.remove();
+      showAll([card, ...queue.splice(0)], where, audio);
+      return;
+    }
     if (opened) {
       if (performance.now() - openedAt > 900) close();
       return;
@@ -132,6 +141,47 @@ function next(where: (c: Card) => string, audio: GiftAudio): void {
     if (taps === 1) root.classList.add('tapped');
   });
   root.addEventListener('click', (e) => e.stopPropagation());
+}
+
+/** v2.88: all the gifts at once — the stickers laid out in a grid, fireworks all around. */
+function showAll(cards: Card[], where: (c: Card) => string, audio: GiftAudio): void {
+  const root = document.createElement('div');
+  root.className = 'gift-ov gift-all-ov';
+  const items = cards
+    .map((c, i) => `<div class="ga-item" style="--d:${(i * 0.07).toFixed(2)}s"><div class="ga-pic${c.vol ? '' : ' holo'}"><img src="${c.thumb}" alt="" draggable="false"></div><b>${c.vol ? '' : '★ '}${c.name}</b><small>${where(c)}</small></div>`)
+    .join('');
+  root.innerHTML = `<canvas class="gift-fx"></canvas><div class="ga-head"><b>${cards.length} CADEAUX OUVERTS !</b><small>Touche l’écran pour continuer</small></div><div class="ga-grid">${items}</div>`;
+  document.body.appendChild(root);
+  const canvas = root.querySelector<HTMLCanvasElement>('.gift-fx')!;
+  const fx = new Fireworks(canvas, audio);
+  audio.giftOpen();
+  const w = canvas.width;
+  const h = canvas.height;
+  let closed = false;
+  for (let i = 0; i < 10; i++) setTimeout(() => !closed && fx.burst(w * (0.15 + Math.random() * 0.7), h * (0.2 + Math.random() * 0.5), 1), i * 260);
+  let last = performance.now();
+  let raf = 0;
+  const frame = (now: number): void => {
+    fx.step(Math.min(0.05, (now - last) / 1000));
+    last = now;
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  requestAnimationFrame(() => root.classList.add('in'));
+  const t0 = performance.now();
+  // the grid may scroll when there are many: a tap (click) closes, a drag scrolls
+  root.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (closed || performance.now() - t0 < 900) return;
+    closed = true;
+    root.classList.add('closing');
+    setTimeout(() => {
+      cancelAnimationFrame(raf);
+      root.remove();
+      next(where, audio);
+    }, 280);
+  });
+  root.addEventListener('pointerdown', (e) => e.stopPropagation());
 }
 
 interface Spark {
