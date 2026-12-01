@@ -94,7 +94,9 @@ export function trialZones(n: number): number {
 
 /** Course: opponents' championship level for a circuit (1 → 10). */
 export function circuitRaceLevel(n: number): number {
-  return 1 + Math.round(circuitGrade(n) * 9);
+  // v2.89: the field gets strong sooner (circuit 14 ≈ level 5 instead of 3)
+  const lin = Math.min(1, Math.max(0, (n - 1) / (CIRCUITS - 1)));
+  return 1 + Math.round(Math.pow(Math.min(1, lin * 1.15), 1.1) * 9);
 }
 
 /**

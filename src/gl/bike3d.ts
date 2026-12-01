@@ -233,6 +233,16 @@ function decalTexture(model: BikeModel): THREE.Texture {
     g.addColorStop(1, p);
     c.fillStyle = g;
     c.fillRect(0, 0, 512, 256);
+    if (model.works) {
+      // carbon weave under the graphics
+      for (let y = 0; y < 256; y += 8)
+        for (let x = 0; x < 512; x += 8) {
+          c.fillStyle = (x + y) % 16 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.25)';
+          c.fillRect(x, y, 8, 4);
+          c.fillStyle = (x + y) % 16 === 0 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.07)';
+          c.fillRect(x, y + 4, 8, 4);
+        }
+    }
     // sweeping slashes
     c.fillStyle = sec;
     c.beginPath();
@@ -276,6 +286,43 @@ function decalTexture(model: BikeModel): THREE.Texture {
     c.fillStyle = '#ffffff';
     c.fillText('MOTOXPLOSION', 380, 226);
   });
+}
+
+let tiTex: THREE.Texture | null = null;
+/** v2.89 burnt titanium: blue, violet and gold heat colours along the pipe. */
+function titaniumTexture(): THREE.Texture {
+  if (tiTex) return tiTex;
+  tiTex = canvasTex(256, 16, (c) => {
+    const g = c.createLinearGradient(0, 0, 256, 0);
+    g.addColorStop(0, '#d9a441');
+    g.addColorStop(0.25, '#7d4fb3');
+    g.addColorStop(0.45, '#2f6fd1');
+    g.addColorStop(0.7, '#9fb3c8');
+    g.addColorStop(1, '#c8ccd2');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 256, 16);
+  });
+  return tiTex;
+}
+
+let cfTex: THREE.Texture | null = null;
+/** v2.89 carbon fibre weave. */
+function carbonTexture(): THREE.Texture {
+  if (cfTex) return cfTex;
+  cfTex = canvasTex(64, 64, (c) => {
+    c.fillStyle = '#1b1c20';
+    c.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 64; y += 8)
+      for (let x = 0; x < 64; x += 8) {
+        c.fillStyle = (x + y) % 16 === 0 ? '#3a3d44' : '#26282d';
+        c.fillRect(x, y, 8, 4);
+        c.fillStyle = (x + y) % 16 === 0 ? '#26282d' : '#3a3d44';
+        c.fillRect(x, y + 4, 8, 4);
+      }
+  });
+  cfTex.wrapS = cfTex.wrapT = THREE.RepeatWrapping;
+  cfTex.repeat.set(3, 3);
+  return cfTex;
 }
 
 let finTex: THREE.Texture | null = null;
@@ -367,6 +414,9 @@ export class Bike3D {
       // v2.23: shrouds / tanks with printed graphics, ribbed seat, radiator cores
       shroud: scrambler ? std(k.primary, 0.75, 0.38) : plastic(0xffffff, { map: decalTexture(model) }),
       radiator: std(0xffffff, 0.7, 0.45, { map: finTexture() }),
+      // v2.89 works bikes: burnt titanium (blue → gold) and carbon
+      titanium: std(0xffffff, 0.95, 0.22, { map: titaniumTexture() }),
+      carbon: std(0x24262b, 0.35, 0.28, { map: carbonTexture() }),
     });
     (mats.seat as THREE.MeshStandardMaterial).bumpMap = seatBump();
     (mats.seat as THREE.MeshStandardMaterial).bumpScale = 1.2;
@@ -614,7 +664,7 @@ export class Bike3D {
         box(0.19 - i * 0.004, 0.009, 0.2 - i * 0.003, m.engine, bx + ex * t, by + ey * t, 0, ang);
       }
     const top = st === 'scrambler' ? 0.3 : 0.25;
-    box(0.15, 0.05, 0.16, st === 'scrambler' ? m.dark : m.primary, bx + ex * top, by + ey * top, 0, ang); // head cover
+    box(0.15, 0.05, 0.16, st === 'scrambler' ? m.dark : model.works ? m.gold : m.primary, bx + ex * top, by + ey * top, 0, ang); // head cover
     cyl(0.012, 0.03, m.chrome, bx + ex * (top + 0.035), by + ey * (top + 0.035), 0.0, 8); // spark plug
     const cx = st === 'scrambler' ? 0.0 : 0.0;
     const coverR = st === 'scrambler' ? 0.1 : 0.08;
@@ -726,8 +776,23 @@ export class Bike3D {
       cover.position.set(0.0, -0.32, 0.12);
       c.add(cover);
     }
-    // skid plate / bash plate
-    if (st !== 'trial') this.prof([[-0.12, -0.44], [0.3, -0.44], [0.36, -0.36], [-0.08, -0.5]], 0.2, st === 'rally' || st === 'enduro' ? m.engine : m.dark, 0, 0.005);
+    // skid plate / bash plate (carbon on works bikes)
+    if (st !== 'trial') this.prof([[-0.12, -0.44], [0.3, -0.44], [0.36, -0.36], [-0.08, -0.5]], 0.2, model.works ? m.carbon : st === 'rally' || st === 'enduro' ? m.engine : m.dark, 0, 0.005);
+    if (model.works) {
+      // carbon frame guards, gold anodised clutch cover ring and oil plugs, a holeshot button on the fork crown
+      for (const z of [-0.125, 0.125]) this.prof([[0.02, 0.0], [0.26, 0.1], [0.24, 0.05], [0.0, -0.05]], 0.012, m.carbon, z, 0.004);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.009, 8, 24), m.gold);
+      ring.position.set(0.0, -0.32, 0.142);
+      c.add(ring);
+      for (const [x, y] of [[0.12, -0.42], [-0.08, -0.4]] as [number, number][]) {
+        const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 10).rotateX(Math.PI / 2), m.gold);
+        plug.position.set(x, y, 0.13);
+        c.add(plug);
+      }
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.02, 10), m.gold);
+      hole.position.set(0.5, 0.29, 0.07);
+      c.add(hole);
+    }
     // exhaust
     if (st === 'mx' || st === 'enduro') {
       const two = model.id === 'sprint';
@@ -738,8 +803,9 @@ export class Bike3D {
         sil.position.set(-0.48, 0.0, 0.17);
         c.add(sil);
       } else {
-        c.add(tube([[0.24, -0.02, 0.05], [0.34, -0.2, 0.13], [0.2, -0.32, 0.17], [-0.1, -0.15, 0.19], [-0.32, 0.02, 0.17]], 0.028, m.chrome, 28));
-        const sil = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.45, 14).rotateZ(Math.PI / 2 - 0.32), m.engine);
+        const works = !!model.works;
+        c.add(tube([[0.24, -0.02, 0.05], [0.34, -0.2, 0.13], [0.2, -0.32, 0.17], [-0.1, -0.15, 0.19], [-0.32, 0.02, 0.17]], 0.028, works ? m.titanium : m.chrome, 28));
+        const sil = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.45, 14).rotateZ(Math.PI / 2 - 0.32), works ? m.carbon : m.engine);
         sil.position.set(-0.55, 0.08, 0.16);
         c.add(sil);
         const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.03, 14).rotateZ(Math.PI / 2 - 0.32), m.primary);

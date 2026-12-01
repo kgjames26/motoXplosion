@@ -95,6 +95,8 @@ function revealCollectors(delay: number): void {
   let seen = 0;
   try {
     seen = Number(localStorage.getItem(LEVEL_SEEN_KEY) ?? 0) || 0;
+    // v2.89: the experience scale changed: a level shown before but not reached now is given again later
+    if (seen > L) seen = L;
     localStorage.setItem(LEVEL_SEEN_KEY, String(Math.max(seen, L)));
   } catch {
     return;

@@ -1,4 +1,4 @@
-import { BIKES, BikeModel } from './bikes';
+import { BIKES, BikeModel, expectedBike } from './bikes';
 import { clamp, Rng, wrapAngle } from './core/math';
 import { KMH } from './units';
 import type { Difficulty } from './modes';
@@ -76,7 +76,10 @@ export function meanLevel(difficulty: Difficulty, champLevel: number): number {
   return clamp(6 + (champLevel - 1) * 0.45, 1, 10);
 }
 
-export function createOpponents(world: World, startX: number, difficulty: Difficulty, champLevel: number, seed: number): Opponent[] {
+/** v2.89: race bikes by rank (no trial bike); the expected bike of a circuit sets the field's base. */
+const RACE_BIKES = BIKES.filter((b) => b.style !== 'trial');
+
+export function createOpponents(world: World, startX: number, difficulty: Difficulty, champLevel: number, seed: number, circuit = 0): Opponent[] {
   const rng = new Rng(seed);
   const mean = meanLevel(difficulty, champLevel);
   const names = [...NAMES];
@@ -85,10 +88,18 @@ export function createOpponents(world: World, startX: number, difficulty: Diffic
     // spread around the mean: one or two clearly better, one or two weaker
     const spread = [-2.5, -1.5, -0.7, 0, 0.6, 1.4, 2.4][i] + rng.range(-0.5, 0.5);
     const level = Math.round(clamp(mean + spread, 1, 10));
-    // better riders ride better bikes
-    const tier = clamp(Math.round((level / 10) * (BIKES.length - 1) + rng.range(-1, 1)), 0, BIKES.length - 1);
-    let model = BIKES[tier];
-    if (model.style === 'trial') model = BIKES[tier + 1] ?? BIKES[1];
+    // better riders ride better bikes. v2.89: on a circuit the field rides at least the bike the
+    // player is expected to have there; the best ones a step (or two) above, the weakest one below
+    let model: BikeModel;
+    if (circuit > 0) {
+      const base = Math.max(0, RACE_BIKES.findIndex((b) => b.id === expectedBike(circuit).id));
+      const step = i >= 6 ? 2 : i >= 4 ? 1 : i === 0 ? -1 : 0;
+      model = RACE_BIKES[clamp(base + step + (rng.chance(0.25) ? 1 : 0), 0, RACE_BIKES.length - 1)];
+    } else {
+      const tier = clamp(Math.round((level / 10) * (BIKES.length - 1) + rng.range(-1, 1)), 0, BIKES.length - 1);
+      model = BIKES[tier];
+      if (model.style === 'trial') model = BIKES[tier + 1] ?? BIKES[1];
+    }
     const bike = new Bike(model.spec);
     const name = names.splice(rng.int(0, names.length - 1), 1)[0];
     const [jersey, accent, helmet] = JERSEYS[i % JERSEYS.length];
@@ -115,7 +126,7 @@ export function aiInput(o: Opponent, world: World, dt: number, leaderGap: number
   const s = o.ai;
   const L = o.level / 10;
   // target speed: share of the bike's top speed
-  let target = b.maxSpeed * (0.55 + L * 0.38);
+  let target = b.maxSpeed * (0.58 + L * 0.38); // v2.89: a little faster
   // look ahead: ease off before steep ramps (low levels brake too much, high levels carry speed)
   const ahead = world.slopeAt(b.x + 6 + b.vx * 0.4);
   if (ahead > 0.25) target *= 0.85 + L * 0.12;

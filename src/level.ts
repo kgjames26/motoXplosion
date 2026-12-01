@@ -13,6 +13,7 @@ export const MAX_LEVEL = 20;
 /** one holographic collector per level: level 1's is owned from the start, the 20th at level 20 */
 const MEDAL_XP = [0, 150, 250, 400]; // by best medal of a circuit: none, bronze, silver, gold
 const FLIP_XP = 80; // each salto landed (on top of its coins)
+const COIN_XP = 0.4; // per coin earned
 
 export interface Collector {
   id: number;
@@ -36,7 +37,8 @@ export const COLLECTORS: Collector[] = (COLS as { name: string; bio: string; fra
 }));
 
 export function xpOf(p: Profile): number {
-  let xp = Math.max(0, p.totalEarned || 0);
+  // v2.89: coins count for 40 % (whole rides pay a lot): the level now follows real progress
+  let xp = Math.max(0, p.totalEarned || 0) * COIN_XP;
   for (const r of Object.values(p.circuits ?? {})) xp += MEDAL_XP[r?.medal ?? 0] ?? 0;
   xp += (p.flips ?? 0) * FLIP_XP;
   return Math.floor(xp);

@@ -425,7 +425,7 @@ export class Game {
     this.mxT = this.world.mxAt(this.bike.x) ? 1 : 0;
     this.steer = 0;
     this.multi = !!opts.multi;
-    this.opponents = this.mode === 'course' && !this.multi ? createOpponents(this.world, this.startX, this.difficulty, this.raceLevel, seed ^ 0x5bd1e995) : [];
+    this.opponents = this.mode === 'course' && !this.multi ? createOpponents(this.world, this.startX, this.difficulty, this.raceLevel, seed ^ 0x5bd1e995, this.circuit) : [];
     this.countdown = this.mode === 'course' || (this.multi && this.mode !== 'cruising') ? 3.2 : 0;
     // motocross grid: riders spread across the track
     this.mxStartT = 0;

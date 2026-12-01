@@ -46,6 +46,8 @@ export interface BikeModel {
     plateText: string;
   };
   electric?: boolean;
+  /** v2.89: factory ("works") machine: titanium exhaust, carbon parts, gold anodised covers. */
+  works?: boolean;
   spec: BikeSpec;
 }
 
@@ -128,6 +130,20 @@ export const BIKES: BikeModel[] = [
     colors: { frame: 0x2a2f3a, primary: 0xf4f4f6, secondary: 0xd8261f, seat: 0x1d2a5a, rims: 0xe0a332, forks: 0xe0a332, plate: '#f4f4f6', plateText: '#1d2a5a' },
     spec: { power: 52000, torque: 740, maxSpeed: 36, mass: 192, suspK: 1.4, travel: 1.3, grip: 1.08, air: 0.9, consumption: 0.6, brakes: 1.3 },
   },
+  {
+    // v2.89: the factory motocross machine the garage was missing (a pure race bike above the
+    // Fury; the Volt is electric and the Dakar a heavy rally bike). Black and gold works look.
+    id: 'apex',
+    name: 'Apex 450 Works',
+    style: 'mx',
+    tagline: 'Cross d’usine',
+    description: 'La moto des pilotes d’usine : la plus légère des grosses cylindrées, suspensions d’usine, échappement titane et pièces carbone. Taillée pour gagner les courses et voler loin.',
+    price: 26000,
+    number: '7',
+    colors: { frame: 0x8e939c, primary: 0x1c1e23, secondary: 0xf2c230, seat: 0x16171b, rims: 0xe0a332, forks: 0xe8b84a, plate: '#f2c230', plateText: '#16171b' },
+    works: true,
+    spec: { power: 47000, torque: 720, maxSpeed: 34, mass: 150, suspK: 1.45, travel: 1.28, grip: 1.15, air: 1.3, consumption: 1.15, brakes: 1.3 },
+  },
 ];
 
 /**
@@ -166,6 +182,7 @@ export const ROCK_CLIMB: Record<string, [number, number, number]> = {
   fury: [2.17, 1.5, 1.5],
   volt: [2.33, 2.08, 1.5],
   dakar: [2.17, 2.08, 1.5],
+  apex: [2.25, 1.58, 1.5], // v2.89: estimated from the Fury (more torque per kilo, better tyres)
 };
 /** v2.18: highest single trial module (chamfered ~62° face, 2.8 m wide) per bike and weather. */
 export const MODULE_CLIMB: Record<string, [number, number, number]> = {
@@ -176,6 +193,7 @@ export const MODULE_CLIMB: Record<string, [number, number, number]> = {
   fury: [1.65, 1.5, 0.75],
   volt: [1.65, 0.9, 0.75],
   dakar: [1.5, 1.5, 0.75],
+  apex: [1.65, 1.5, 0.75],
 };
 export function moduleClimb(id: string, weather = 0): number {
   return (MODULE_CLIMB[id] ?? MODULE_CLIMB.explorer)[weather];
