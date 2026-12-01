@@ -84,7 +84,7 @@
     <!-- Loading screen (hidden by src/ui/boot.ts once the game is ready) -->
     <div id="boot" role="status" aria-live="polite" style="--p:.08">
       <div class="boot-core">
-        <div class="boot-logo" aria-label="motoXplosion"><span class="b1">moto</span><span class="bx">X</span><span class="b2">plosion</span></div>
+        <div class="boot-logo" aria-label="motoXplosion" data-noi18n><span class="b1">moto</span><span class="bx">X</span><span class="b2">plosion</span></div>
         <div class="boot-tag">CRUISING MOTOCROSS ADVENTURE</div>
         <div class="boot-scene" aria-hidden="true">
           <div class="boot-ground"></div>
@@ -262,7 +262,7 @@
           <svg class="burst" viewBox="0 0 100 100" aria-hidden="true">
             <path d="M50 2l7 26 20-17-6 25 27-4-21 17 23 14-27 1 11 25-22-15-6 26-7-25-19 18 5-27-26 6 20-18L1 37l27-2-13-24 23 15z" />
           </svg>
-          <div class="word"><span class="w1">moto</span><span class="wx">X</span><span class="w2">plosion</span></div>
+          <div class="word" data-noi18n><span class="w1">moto</span><span class="wx">X</span><span class="w2">plosion</span></div>
           <div class="tag">CRUISING MOTOCROSS ADVENTURE</div>
         </div>
         <button class="wallet panel" id="title-wallet" aria-label="Statistiques"><span class="pseudo" id="title-pseudo"></span><i class="coin-ico"></i><b id="title-coins">0</b></button>
@@ -546,6 +546,10 @@
             </div>
           </div>
           <p class="set-hint">Nouveau : pneus, appui et contre-braquage (par défaut). L'ancien gameplay reste tel qu'avant.</p>
+          <div class="set-row" data-noi18n>
+            <span>LANGUAGE</span>
+            <button class="btn-secondary set-lang" id="set-lang">🌐 LANGUAGE</button>
+          </div>
           <label class="set-row check">
             <span>Vibrations</span>
             <input type="checkbox" id="set-vibration" />

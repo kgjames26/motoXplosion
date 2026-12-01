@@ -1,3 +1,4 @@
+import { tf, tr } from '../i18n';
 import * as THREE from 'three';
 import { BIKES, BikeModel, BikeSpec } from '../bikes';
 import { rockCapacity } from '../climb';
@@ -271,7 +272,8 @@ export class Garage {
       $('g-action').classList.add('hidden');
     } else {
       $('g-action').classList.remove('hidden');
-      $('g-tag').textContent = m.tagline + (m.price ? ` · ${m.price.toLocaleString('fr-FR')} pièces` : ' · offerte') + (nUp ? ` · ${nUp} amélioration${nUp > 1 ? 's' : ''}` : '');
+      // v2.95: each piece translated on its own (the whole line is never in the dictionaries)
+      $('g-tag').textContent = tr(m.tagline) + (m.price ? tf(' · {} pièces', m.price.toLocaleString('fr-FR')) : tr(' · offerte')) + (nUp ? tf(' · {} amélioration{}', nUp, nUp > 1 ? 's' : '') : '');
       $('g-desc').textContent = m.description;
       const current = BIKES.find((b) => b.id === p.bike)!;
       const spec = this.specOf(m);

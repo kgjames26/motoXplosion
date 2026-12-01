@@ -1,3 +1,4 @@
+import { tf } from '../i18n';
 import { BIKES, MULTI_BIKE } from '../bikes';
 import { outfitById } from '../outfits';
 import { CIRCUITS, fmtTime } from '../circuits';
@@ -188,7 +189,7 @@ export class MultiUI {
     if (t.closest('.mp-share-btn')) {
       const url = `${location.origin}${location.pathname}?salon=${m.lobby.code}`;
       const nav = navigator as Navigator & { share?: (d: { title: string; text: string; url: string }) => Promise<void> };
-      if (nav.share) nav.share({ title: 'MotoXplosion', text: `Rejoins mon salon MotoXplosion : code ${m.lobby.code}`, url }).catch(() => {});
+      if (nav.share) nav.share({ title: 'MotoXplosion', text: tf('Rejoins mon salon MotoXplosion : code {}', m.lobby.code), url }).catch(() => {});
       else navigator.clipboard?.writeText(url).then(() => this.msg('Lien copié !')).catch(() => this.msg(url));
       return;
     }

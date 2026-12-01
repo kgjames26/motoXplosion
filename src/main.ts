@@ -1,5 +1,10 @@
 import { KMH } from './units';
 import './style.css';
+import { firstLaunch, initI18n, openLangPicker, tf, tr } from './i18n';
+
+// v2.95: the page is translated as it is drawn (French when no other language is chosen)
+void initI18n();
+if (firstLaunch()) setTimeout(() => openLangPicker(true), 300);
 import { Audio } from './audio/audio';
 import { loadAssets } from './assets';
 import { Game, setMxPhysics } from './game';
@@ -766,6 +771,7 @@ function bindSettings(): void {
       for (const o of $('set-mxphys').querySelectorAll('.layout-opt')) o.classList.toggle('selected', o === b);
     });
   }
+  $('set-lang').addEventListener('click', () => openLangPicker(false));
   ($('set-vibration') as HTMLInputElement).addEventListener('change', (e) => {
     settings.vibration = (e.target as HTMLInputElement).checked;
     saveSettings(settings);
@@ -1287,8 +1293,8 @@ const cardWhere = (c: Card): string => {
 const stickerOwned = (c: Card): boolean => cardOwned(c, profile.circuits);
 const albumBook = new AlbumBook($('album-book'), $('album-dots'), {
   owned: stickerOwned,
-  where: (c) => (c.req.mode === 'fuite' ? `niv. ${c.req.n}` : `${MODES.find((x) => x.id === c.req.mode)!.name} ${c.req.n}`),
-  label: (c) => (c.req.mode === 'fuite' ? 'Fuite · La Montagne' : `${REGIONS[c.req.region].name} · ${MODES.find((x) => x.id === c.req.mode)!.name}`),
+  where: (c) => (c.req.mode === 'fuite' ? tf('niv. {}', c.req.n) : `${tr(MODES.find((x) => x.id === c.req.mode)!.name)} ${c.req.n}`),
+  label: (c) => (c.req.mode === 'fuite' ? tr('Fuite · La Montagne') : `${tr(REGIONS[c.req.region].name)} · ${tr(MODES.find((x) => x.id === c.req.mode)!.name)}`),
   tap: (c, owned) => (owned ? openSticker(c, cardWhere(c)) : goToSticker(c)),
   colOwned: (c) => collectorOwned(c, levelNow().level),
   colTap: (c, owned) => openCollector(c, owned, `Niveau ${c.level} du pilote`),
