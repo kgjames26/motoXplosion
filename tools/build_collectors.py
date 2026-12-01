@@ -5,7 +5,7 @@ that the game swaps as the phone tilts (lenticular card). Same grids as tools/bu
 Pictures made on purpose (Gemini) replace the poster crops of a card (KK = 01..20):
   art/source/collectors/KK-1.png, KK-2.png, KK-3.png  one picture per step (png/jpg/webp), or
   art/source/collectors/KK.png                          one wide picture, steps side by side.
-They are centre-cropped to a 5:4 card and resized to 1000 px wide.
+They are centre-cropped to a 5:4 card and resized to 800 x 640.
 Output, per collector K:
   public/res/stickers/cK-F.webp  frame F at the poster's resolution (viewer, gift reveal)
   public/res/stickers/tcK.webp   220 px square thumbnail of the first frame (album)
@@ -38,20 +38,20 @@ for k, c in enumerate(cols):
     n = len(c['steps'])
     parts = [find(f'{k + 1:02d}-{f + 1}') for f in range(n)]
     own = find(f'{k + 1:02d}')
+    def card(im):
+        # centre crop to a 5:4 card (drops the edges, where Gemini sometimes writes titles)
+        w, h = im.size
+        cw, ch = (w, round(w * 0.8)) if w * 0.8 <= h else (round(h * 1.25), h)
+        im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch))
+        return im.resize((800, 640), Image.LANCZOS)
     if all(parts):
-        for p in parts:
-            im = Image.open(p).convert('RGB')
-            w, h = im.size
-            cw, ch = (w, round(w * 0.8)) if w * 0.8 <= h else (round(h * 1.25), h)
-            im = im.crop(((w - cw) // 2, (h - ch) // 2, (w - cw) // 2 + cw, (h - ch) // 2 + ch))
-            crops.append(im.resize((1000, 800), Image.LANCZOS))
+        crops = [card(Image.open(p).convert('RGB')) for p in parts]
         own = True
     elif own:
         im = Image.open(own).convert('RGB')
-        n = len(c['steps'])
         pw = im.width // n
-        for f in range(n):
-            crops.append(im.crop((f * pw, 0, (f + 1) * pw, im.height)))
+        m = round(pw * 0.012)  # skip the thin dividing line between panels
+        crops = [card(im.crop((f * pw + m, 0, (f + 1) * pw - m, im.height))) for f in range(n)]
     for f, (v, cell) in enumerate([] if own else c['frames']):
         im = posters.get(v) or posters.setdefault(v, Image.open(ROOT / f'art/source/stickers-vol{v}.jpg').convert('RGB'))
         X, Y, W, H = GRIDS[v]
