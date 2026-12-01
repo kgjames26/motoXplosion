@@ -1,5 +1,6 @@
 import { BIKES, BikeModel } from './bikes';
 import { clamp, Rng, wrapAngle } from './core/math';
+import { KMH } from './units';
 import type { Difficulty } from './modes';
 import { Bike, BikeInput } from './physics/bike';
 import type { World } from './world/world';
@@ -118,6 +119,12 @@ export function aiInput(o: Opponent, world: World, dt: number, leaderGap: number
   // look ahead: ease off before steep ramps (low levels brake too much, high levels carry speed)
   const ahead = world.slopeAt(b.x + 6 + b.vx * 0.4);
   if (ahead > 0.25) target *= 0.85 + L * 0.12;
+  // v2.86: a big table ahead with its speed window: aim inside it (the good ones aim higher)
+  for (const m of world.marks)
+    if (m.vmin && m.vmax && m.x0 > b.x - 2 && m.x0 < b.x + 70) {
+      target = Math.min(target, ((m.vmin + (m.vmax - m.vmin) * (0.3 + L * 0.5)) / KMH));
+      break;
+    }
   // mild rubber band so the pack stays together
   target *= clamp(1 - leaderGap * 0.0012, 0.94, 1.05);
   s.hesitate -= dt;

@@ -22,6 +22,8 @@ import { DIFF_ORDER, diffIndex, tyreBonus, TYRES, Weather, WEATHER_ICONS, WEATHE
 import { CRUISE_CONTROL } from './upgrades';
 import { CARDS, cardFor, cardOwned, ownedIds, STEP, type Card } from './album';
 import { AlbumBook } from './albumBook';
+import { COLLECTORS, collectorOwned, levelOf, xpOf, type Collector } from './level';
+import { openCollector } from './holo';
 import { openSticker } from './stickerView';
 import { revealStickers } from './gift';
 import {
@@ -68,6 +70,43 @@ const saveP = () => saveProfile(profile);
  * the background). If the phone closes the game, the next launch banks what the ride had earned.
  * It is wiped as soon as the ride is banked normally, so nothing is ever paid twice.
  */
+// ---------------------------------------------------------------- rider level (v2.86)
+const levelNow = () => levelOf(xpOf(profile));
+const LEVEL_SEEN_KEY = 'mx.level.seen';
+/** The ring at the top right of the home screen. */
+function refreshLevel(pop = false): void {
+  const L = levelNow();
+  $('lvl-num').textContent = String(L.level);
+  $('lvl-title').textContent = L.title;
+  $('lvl-fill').setAttribute('stroke-dashoffset', String(122.5 * (1 - L.frac)));
+  const ring = $('title-level');
+  ring.title = L.span ? `Niveau ${L.level} · ${L.into.toLocaleString('fr-FR')} / ${L.span.toLocaleString('fr-FR')} XP` : `Niveau ${L.level} · niveau maximum`;
+  if (pop) {
+    ring.classList.remove('up');
+    void ring.offsetWidth;
+    ring.classList.add('up');
+  }
+}
+/** A collector as a sticker for the gift box (vol 0 = collector). */
+const collectorGift = (c: Collector): Card => ({ id: 1000 + c.id, name: c.name, vol: 0, bio: c.bio, tier: 3, img: c.frames[1] ?? c.frames[0], thumb: c.thumb, req: { mode: 'trial', region: 'alpes', n: c.level } });
+/** The collectors of the levels reached since last time: one gift each. */
+function revealCollectors(delay: number): void {
+  const L = levelNow().level;
+  let seen = 0;
+  try {
+    seen = Number(localStorage.getItem(LEVEL_SEEN_KEY) ?? 0) || 0;
+    localStorage.setItem(LEVEL_SEEN_KEY, String(Math.max(seen, L)));
+  } catch {
+    return;
+  }
+  const won = COLLECTORS.filter((c) => c.level > seen && c.level <= L);
+  if (!won.length) return;
+  setTimeout(() => {
+    refreshLevel(true);
+    revealStickers(won.map(collectorGift), cardWhere, audio);
+  }, delay);
+}
+
 const PENDING_KEY = 'mx.cruise.pending';
 let pendingT = 0;
 function writePending(): void {
@@ -330,6 +369,7 @@ function updateBest(): void {
 }
 
 function refreshTitle(): void {
+  refreshLevel();
   if (isSolo(profile.mode)) profile.mode = lastCircuitMode; // back on the home screen
   if (!worldOpen(settings.region)) settings.region = 'alpes';
   if (profile.crossSel && !crossOpen()) profile.crossSel = false;
@@ -1046,6 +1086,8 @@ function finishRun(display: boolean): void {
   const worldsBefore = WORLDS.filter((w) => worldOpen(w));
   const crossBefore = !r.mx && isCircuitMode(mode) ? crossOpen() : true;
   const stickersBefore = ownedIds(profile.circuits);
+  const levelBefore = levelNow().level;
+  profile.flips = (profile.flips ?? 0) + game.mxFlips; // v2.86: saltos count for the rider level
   if (isCircuitMode(mode) && r.circuit) {
     const key = circuitKey(mode, game.region, r.circuit, game.difficulty);
     const old = profile.circuits[key] ?? { medal: 0, done: false };
@@ -1109,10 +1151,13 @@ function finishRun(display: boolean): void {
     if (news.length) unlockMsg += (unlockMsg ? '<br>' : '') + `🌍 Nouveau monde débloqué : ${news.map((w) => REGIONS[w].name).join(', ')} !`;
     if (!crossBefore && crossOpen()) unlockMsg += (unlockMsg ? '<br>' : '') + `🏁 Circuit 3D débloqué !`;
   }
+  const lvl = levelNow();
+  if (lvl.level > levelBefore) unlockMsg += (unlockMsg ? '<br>' : '') + `⭐ Niveau ${lvl.level} atteint : ${lvl.title} !`;
   saveP();
   // v2.82: a sticker just won → the gift to tap open, over whatever screen comes next
   const won = CARDS.filter((c) => !stickersBefore.has(c.id) && cardOwned(c, profile.circuits));
   if (won.length) setTimeout(() => revealStickers(won, cardWhere, audio), display ? 900 : 300);
+  revealCollectors(display ? 1000 : 400); // v2.86: a level reached → its holographic collector
   if (!display) return;
   let title = OVER_TITLES[mode === 'cruising' && r.reason === 'quit' ? 'stop' : r.reason] ?? 'FIN';
   if (r.reason === 'finish') {
@@ -1204,6 +1249,7 @@ $('btn-envol-back').addEventListener('click', () => {
 // ---------------------------------------------------------------- album (v2.70, livre v2.83)
 const cardWhere = (c: Card): string => {
   const r = c.req;
+  if (!c.vol) return `Niveau ${r.n} du pilote`; // v2.86 collector
   if (r.mode === 'fuite') return `Fuite · niveau ${r.n}`;
   return `${MODES.find((x) => x.id === r.mode)!.name} · ${REGIONS[r.region].name} · niv. ${r.n}`;
 };
@@ -1213,9 +1259,20 @@ const albumBook = new AlbumBook($('album-book'), $('album-dots'), {
   where: (c) => (c.req.mode === 'fuite' ? `niv. ${c.req.n}` : `${MODES.find((x) => x.id === c.req.mode)!.name} ${c.req.n}`),
   label: (c) => (c.req.mode === 'fuite' ? 'Fuite · La Montagne' : `${REGIONS[c.req.region].name} · ${MODES.find((x) => x.id === c.req.mode)!.name}`),
   tap: (c, owned) => (owned ? openSticker(c, cardWhere(c)) : goToSticker(c)),
+  colOwned: (c) => collectorOwned(c, levelNow().level),
+  colTap: (c, owned) => openCollector(c, owned, `Niveau ${c.level} du pilote`),
+  colInfo: () => {
+    const L = levelNow();
+    return L.span ? `Niveau <b>${L.level}</b> · ${L.title} — encore <b>${(L.span - L.into).toLocaleString('fr-FR')} XP</b> pour le niveau ${L.level + 1}<br><small>XP : pièces gagnées, médailles et saltos</small>` : `Niveau <b>${L.level}</b> · ${L.title} — collection complète !`;
+  },
+});
+$('title-level').addEventListener('click', () => {
+  openAlbum();
+  albumBook.goToCollectors();
 });
 function openAlbum(): void {
-  $('album-count').textContent = `${CARDS.filter(stickerOwned).length}/${CARDS.length} autocollants`;
+  const lv = levelNow().level;
+  $('album-count').textContent = `${CARDS.filter(stickerOwned).length}/${CARDS.length} autocollants · ${COLLECTORS.filter((c) => collectorOwned(c, lv)).length}/${COLLECTORS.length} collectors`;
   albumBook.render();
   show('album');
 }
@@ -1607,6 +1664,8 @@ requestAnimationFrame(frame);
 
 // v2.85: a cruising ride the phone cut short is banked now
 bankPending();
+refreshLevel();
+revealCollectors(2200); // v2.86: the collectors of the levels already reached (first launch: a few gifts)
 
 // ---------------------------------------------------------------- PWA
 if ('serviceWorker' in navigator && import.meta.env.PROD) {

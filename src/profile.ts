@@ -44,6 +44,8 @@ export interface Profile {
   gear: string[];
   /** v2.77 Envol: the 5 longest jumps (m), with their date (ISO) and bike id. Absent in older saves. */
   envolTop?: { d: number; date: string; bike: string }[];
+  /** v2.86: flips (saltos) landed since this version, they count for the rider level. Absent in older saves. */
+  flips?: number;
 }
 
 const KEY = 'mx.profile.v1';

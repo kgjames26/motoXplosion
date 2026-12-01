@@ -35,7 +35,7 @@ function next(where: (c: Card) => string, audio: GiftAudio): void {
   const root = document.createElement('div');
   root.className = 'gift-ov';
   root.innerHTML = `<canvas class="gift-fx"></canvas>
-<div class="gift-head"><b>NOUVEL AUTOCOLLANT !</b><small>Tapote le cadeau pour l’ouvrir</small></div>
+<div class="gift-head"><b>${card.vol ? 'NOUVEL AUTOCOLLANT !' : '★ NOUVEAU COLLECTOR !'}</b><small>Tapote le cadeau pour l’ouvrir</small></div>
 <div class="gift-stage">
   <div class="gift-glow"></div>
   <div class="gift-box"><div class="gift-cube">
@@ -43,9 +43,9 @@ function next(where: (c: Card) => string, audio: GiftAudio): void {
     <div class="gift-lid"><i class="gf top"></i><i class="gbow"></i><i class="gbow x"></i></div>
   </div></div>
   <div class="gift-rays"></div>
-  <div class="gift-sticker"><img src="${card.img}" alt="" draggable="false"></div>
+  <div class="gift-sticker${card.vol ? '' : ' holo'}"><img src="${card.img}" alt="" draggable="false"></div>
 </div>
-<div class="gift-info"><b>${card.name}</b><small>Vol. ${card.vol} · ${VOLUMES[card.vol]}</small><p>${card.bio}</p><i>${where(card)}</i><button class="btn-primary gift-ok">${left ? `SUIVANT (${left})` : 'SUPER !'}</button></div>`;
+<div class="gift-info"><b>${card.name}</b><small>${card.vol ? `Vol. ${card.vol} · ${VOLUMES[card.vol]}` : 'Collection holographique (penche le téléphone dans l’album !)'}</small><p>${card.bio}</p><i>${where(card)}</i><button class="btn-primary gift-ok">${left ? `SUIVANT (${left})` : 'SUPER !'}</button></div>`;
   document.body.appendChild(root);
   new Image().src = card.img; // warm the picture while the box spins
 

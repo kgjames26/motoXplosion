@@ -1,4 +1,5 @@
 import { CARDS, HALF, SPREAD, SPREADS, type Card } from './album';
+import { COLLECTORS, type Collector } from './level';
 
 /**
  * v2.83: the album as a real book. A double page holds 24 stickers (12 per page, 4 × 3), 4 double
@@ -10,7 +11,17 @@ export interface BookHooks {
   where(c: Card): string;
   label(c: Card): string; // "Alpes · Trial"
   tap(c: Card, owned: boolean): void;
+  /** v2.86: the last double page holds the 20 holographic collectors (one per rider level) */
+  colOwned(c: Collector): boolean;
+  colTap(c: Collector, owned: boolean): void;
+  /** line under the collectors: level, experience to the next one */
+  colInfo(): string;
 }
+
+/** double pages: the stickers, then the collectors */
+const TOTAL = SPREADS + 1;
+/** first page index of the collectors */
+const COL_PAGE = SPREADS * 2;
 
 const TURN_MS = 620;
 
@@ -34,6 +45,12 @@ export class AlbumBook {
     this.right = root.querySelector('.bk-right')!;
     this.book.addEventListener('click', (e) => {
       if (this.suppressClick || this.turning) return;
+      const ce = (e.target as HTMLElement).closest<HTMLElement>('.cslot');
+      if (ce) {
+        const c = COLLECTORS[Number(ce.dataset.col)];
+        this.h.colTap(c, this.h.colOwned(c));
+        return;
+      }
       const el = (e.target as HTMLElement).closest<HTMLElement>('.slot');
       if (!el) return;
       const c = CARDS[Number(el.dataset.id)];
@@ -49,7 +66,13 @@ export class AlbumBook {
   render(): void {
     this.left.innerHTML = this.half(this.spread * 2);
     this.right.innerHTML = this.half(this.spread * 2 + 1);
-    this.dots.innerHTML = Array.from({ length: SPREADS }, (_, i) => `<i class="${i === this.spread ? 'on' : ''}"></i>`).join('');
+    this.dots.innerHTML = Array.from({ length: TOTAL }, (_, i) => `<i class="${i === this.spread ? 'on' : ''}"></i>`).join('');
+  }
+
+  /** Open the book on the collectors. */
+  goToCollectors(): void {
+    this.spread = TOTAL - 1;
+    this.render();
   }
 
   /** Open the book on the double page holding this sticker. */
@@ -59,7 +82,7 @@ export class AlbumBook {
   }
 
   next(): void {
-    if (!this.turning && this.spread < SPREADS - 1) this.animate(this.begin(1), 1);
+    if (!this.turning && this.spread < TOTAL - 1) this.animate(this.begin(1), 1);
   }
 
   prev(): void {
@@ -68,6 +91,7 @@ export class AlbumBook {
 
   /** One page (half of a double page): a title, 12 slots, its number. */
   private half(k: number): string {
+    if (k >= COL_PAGE) return this.colHalf(k - COL_PAGE);
     const cards = CARDS.slice(k * HALF, (k + 1) * HALF);
     if (!cards.length) return '';
     const labels = [...new Set(cards.map((c) => this.h.label(c)))];
@@ -79,6 +103,22 @@ export class AlbumBook {
       })
       .join('');
     return `<div class="bk-head">${labels.join('<em>/</em>')}</div><div class="bk-grid">${slots}</div><div class="bk-num">${k + 1}</div>`;
+  }
+
+  /** A collectors page: 12 then 8 holographic cards, the level line at the end. */
+  private colHalf(k: number): string {
+    const cols = COLLECTORS.slice(k * HALF, (k + 1) * HALF);
+    if (!cols.length) return '';
+    const slots = cols
+      .map((c) => {
+        const has = this.h.colOwned(c);
+        const tilt = (((c.id * 29) % 7) - 3) * 0.7;
+        return `<button class="slot cslot ${has ? 'has' : 'empty'} t3" data-col="${c.id}" style="--tilt:${tilt}deg"><span class="sl-pic"><img src="${c.thumb}" alt="" loading="lazy" decoding="async" draggable="false"></span><span class="sl-cap">${has ? c.name : `Niveau ${c.level}`}</span></button>`;
+      })
+      .join('');
+    const head = k === 0 ? '★ Collection holographique' : `★ Niveaux ${cols[0].level} à ${cols[cols.length - 1].level}`;
+    const info = k === 1 ? `<div class="bk-colinfo">${this.h.colInfo()}</div>` : '';
+    return `<div class="bk-head">${head}</div><div class="bk-grid">${slots}</div>${info}<div class="bk-num">${k + 1 + COL_PAGE}</div>`;
   }
 
   // ------------------------------------------------------------ turning
@@ -150,7 +190,7 @@ export class AlbumBook {
     if (!d.moved) {
       if (Math.abs(dx) < 12 || Math.abs(dx) < Math.abs(e.clientY - d.y)) return;
       const dir: 1 | -1 = dx < 0 ? 1 : -1;
-      if ((dir > 0 && this.spread >= SPREADS - 1) || (dir < 0 && this.spread <= 0)) return;
+      if ((dir > 0 && this.spread >= TOTAL - 1) || (dir < 0 && this.spread <= 0)) return;
       d.moved = true;
       d.dir = dir;
       this.suppressClick = true;

@@ -114,10 +114,10 @@ export class Hud {
     $('relief-fill').setAttribute('d', `${line}L1000 100L0 100Z`);
   }
 
-  /** v2.21 cruising: the speed window of the next jump, green when the speed is right. */
+  /** v2.21 cruising (v2.86 and course): the speed window of the next jump, green when the speed is right. */
   private jumpHint(game: Game): void {
     const el = $('jump-hint');
-    const j = game.mode === 'cruising' ? game.nextSpeedJump(130) : null;
+    const j = game.mode === 'cruising' || game.mode === 'course' ? game.nextSpeedJump(130) : null; // v2.86: course big tables too
     el.classList.toggle('hidden', !j);
     if (!j) return;
     $('jump-range').textContent = `${j.vmin}–${j.vmax}`;

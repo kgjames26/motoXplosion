@@ -41,6 +41,7 @@ interface Segment {
 
 type FeatureName =
   | 'tabletop'
+  | 'bigTable'
   | 'double'
   | 'gap'
   | 'stepUp'
@@ -254,7 +255,7 @@ export class Generator {
     if (!circ) this.circuit = 0;
     this.grade = circ ? circuitGrade(circuit) : 0;
     this.raceLen = circ && mode !== 'trial' ? circuitLength(mode, circuit) : raceLength(level);
-    this.hard = (mode === 'cruising' ? 1.35 * 1.2 : mode === 'course' ? 1.05 * 1.5 : mode === 'enduro' || mode === 'fuite' ? 1.35 * 1.2 : 1) * [1, 0.97, 0.92][diff];
+    this.hard = (mode === 'cruising' ? 1.35 * 1.2 : mode === 'course' ? 1.05 * 1.5 * 1.1 /* v2.86: +10 % */ : mode === 'enduro' || mode === 'fuite' ? 1.35 * 1.2 : 1) * [1, 0.97, 0.92][diff];
     if (circ && mode === 'trial') this.trialZones = trialZones(circuit);
     if (mode === 'enduro') this.nextCheckpoint = ENDURO_CP;
     if (region.id === 'cross' && mode !== 'cruising') {
@@ -397,7 +398,9 @@ export class Generator {
     let feats: Partial<Record<FeatureName, number>> = def.features;
     if (this.mode === 'course') {
       // race track: jumps, berms and rhythm sections whatever the scenery (dunes in the desert)
-      feats = { tabletop: 4, double: 4, berm: 3, whoops: 2, rollers: 2, stepUp: 1, ...(this.biome === Biome.Desert ? { dunes: 2 } : {}) };
+      // v2.86: big announced tables (speed window shown, long worked landing): full throttle no
+      // longer clears everything, the speed has to be measured
+      feats = { tabletop: 3, double: 3.5, bigTable: 2.2 + this.grade * 1.5, berm: 3, whoops: 2, rollers: 2, stepUp: 1, ...(this.biome === Biome.Desert ? { dunes: 2 } : {}) };
     } else if (this.mode === 'cruising') {
       // v2.55: cruising is built like enduro (big hills with a steep pitch, technical hills, climbs and
       // descents, fords, jumps), starting at the level of the first circuits and growing with distance;
@@ -1164,6 +1167,81 @@ export class Generator {
     ];
   }
 
+  /**
+   * v2.86 course: a big tabletop, announced with its speed window (shown on screen like the cruising
+   * jumps). No pit, no trap: too slow lands on the flat table, in the window lands softly on the long
+   * landing ramp (whose foot rounds off into the run-out), too fast flies past it, lands hard
+   * and loses speed (see Game: course hard landings). The window follows the bike expected on this
+   * circuit, so full throttle is too fast: the speed has to be measured. An uphill run-up brings
+   * back the height the landing gives away.
+   */
+  private bigTable(d: number): Segment[] {
+    const r = this.rng;
+    const g = 9.81 * GRAVITY_SCALE;
+    const vexp = expectedBike(this.circuit || 1).spec.maxSpeed; // m/s
+    const k = this.hard / (1.05 * 1.5 * 1.1);
+    const Hk = (r.range(2.7, 3.1) + d * 1.6) * k; // kicker height (3 → 4.7 m): bigger further on
+    const th = r.range(0.3, 0.34); // ~18° lip
+    const Ht = Hk - 0.1; // the table top, just under the lip
+    const tp = Math.tan(r.range(0.34, 0.4)); // landing ramp (~20°)
+    const lip = (v: number) => Math.sqrt(Math.max(4, v * v - 2 * g * Hk * 1.15)); // speed left at the lip
+    /** where a jump at approach speed v touches down, and how hard (speed into the ground, m/s) */
+    const land = (v: number, dxt: number): { x: number; n: number } => {
+      const vl = lip(v);
+      const vx = vl * Math.cos(th);
+      const vy = vl * Math.sin(th);
+      for (let x = 0.2; x < 160; x += 0.2) {
+        const t = x / vx;
+        const y = Hk + vy * t - 0.5 * g * t * t;
+        const onRamp = x > dxt;
+        if (y <= (onRamp ? Ht - tp * (x - dxt) : Ht)) {
+          const vyl = vy - g * t;
+          const ang = Math.atan2(-vyl, vx) - (onRamp ? Math.atan(tp) : 0);
+          return { x, n: Math.hypot(vx, vyl) * Math.sin(ang) };
+        }
+      }
+      return { x: 160, n: 99 };
+    };
+    const lo = vexp * (0.58 + d * 0.06);
+    const dxt = Math.max(6, land(lo, 1e9).x); // the table ends where the slow end of the window lands
+    let hi = lo + 2;
+    while (hi < vexp * 1.02 && land(hi + 0.25, dxt).n < 7.2) hi += 0.25; // soft landings only
+    const Lr = Math.max(12, land(hi * 1.1, dxt).x - dxt + 6); // a little past the window still meets the ramp
+    const R = 9; // rounded foot of the landing
+    const hE = Ht - tp * (Lr - 1); // foot of the straight ramp (its top is rounded over 2 m)
+    const bottom = hE - (tp * R) / 2;
+    const rise = Math.max(0, -bottom - 1); // height given back by the run-up
+    const run = Math.max(40, rise / 0.07);
+    const Lk = (1.6 * Hk) / Math.tan(th);
+    const xa = Lk, xb = xa + 1.5, xd = xa + dxt, xe = xd + Lr, xf = xe + R;
+    const len = xf + 14;
+    return [
+      { len: run, shape: (t) => rise * ease(t / run), props: 0.6 },
+      this.flat(r.range(22, 30)),
+      {
+        len,
+        shape: (t) => {
+          if (t < xa) return Hk * Math.pow(t / xa, 1.6);
+          if (t < xb) return Hk - (Hk - Ht) * ((t - xa) / (xb - xa));
+          if (t < xd) return Ht;
+          if (t < xe) {
+            const u = t - xd;
+            return u < 2 ? Ht - (tp * u * u) / 4 : Ht - tp - tp * (u - 2);
+          }
+          if (t < xf) {
+            const u = t - xe;
+            return hE - tp * (u - (u * u) / (2 * R));
+          }
+          return bottom;
+        },
+        surface: () => Surface.Dirt,
+        noPickup: [[0, len]],
+        onStart: (x0) => this.world.marks.push({ x0, x1: x0 + xa, kind: 'kicker', vmin: Math.round(lo * KMH), vmax: Math.round(hi * KMH) }),
+        props: 0.3,
+      },
+    ];
+  }
+
   /** v2.26: the motocross track as one segment of the 2D world (height along its path). */
   private mxSegment(cruise: boolean, len: number, circuit = mxCircuit): Segment {
     return {
@@ -1277,6 +1355,8 @@ export class Generator {
       }
       case 'speedJump':
         return this.speedJump(d);
+      case 'bigTable':
+        return this.bigTable(d);
       case 'stepUp': {
         const H = (r.range(0.7, 1.2) + d * 0.3) * k;
         const L = H * 5;

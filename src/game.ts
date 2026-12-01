@@ -592,6 +592,12 @@ export class Game {
       if (this.mode === 'cruising' && (hard > 17.2 || (misalign > 1.37 && hard > 7.2)) && !ev.crashed) {
         this.crash();
       }
+      // v2.86 course: a landing far too hard (overshooting a big table at full throttle) costs speed
+      if (this.mode === 'course' && hard > 10 && !ev.crashed) {
+        const keep = clamp(1 - (hard - 10) * 0.06, 0.5, 1);
+        bike.vx *= keep;
+        bike.vy *= keep;
+      }
       if (loss > 1) {
         if (this.usesEnergy) this.stamina -= loss;
         this.shake = Math.min(1, this.shake + loss / 15);
