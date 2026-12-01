@@ -1,5 +1,6 @@
 import { KMH } from './units';
 import { aiInput, createOpponents, Opponent } from './ai';
+import { GhostPlayer, GhostRecorder, loadGhost, offerGhost } from './ghost';
 import type { PlayerState } from './net/multi';
 import { bikeById, BikeModel, BIKES } from './bikes';
 import { clamp, GRAVITY_SCALE, Rng, wrapAngle } from './core/math';
@@ -254,6 +255,12 @@ export class Game {
   private events: GameEvents = {};
   // ---- v2.26 motocross track (ridden in 3D)
   mxKind: MxKind | null = null;
+  /** v2.93: ghost of the best run on this circuit (enduro, motocross time attack, solo). */
+  ghost: GhostPlayer | null = null;
+  private ghostRec: GhostRecorder | null = null;
+  private ghostKey = '';
+  /** v2.93: the run that just ended became the new ghost. */
+  ghostBeaten = false;
   /** Motocross circuit being ridden (0 = Grande Forêt; cruising always rides 0). */
   mxCircuit = 0;
   /** Stick left / right (-1..1, + = right). */
@@ -436,7 +443,84 @@ export class Game {
       this.mxN = this.mxLastN = slotN(3);
       this.opponents.forEach((o, i) => (o.mxN = o.mxLane = slotN([0, 1, 2, 4, 5, 6, 7][i % 7])));
     } else if (this.mxKind) this.opponents.forEach((o, i) => (o.mxN = ((i % 4) - 1.5) * 1.5));
+    this.setupGhost();
     this.state = 'playing';
+  }
+
+  /** v2.93: enduro circuits and the motocross time attack, solo: record this run, replay the best one. */
+  private setupGhost(): void {
+    this.ghost = null;
+    this.ghostRec = null;
+    this.ghostBeaten = false;
+    const ok = !this.multi && ((this.mode === 'enduro' && !this.mxKind) || this.mxKind === 'time') && this.circuit > 0;
+    if (!ok) return;
+    this.ghostKey = this.mxKind ? `mx:${this.mxCircuit}:${this.difficulty}` : `enduro:${this.region}:${this.circuit}:${this.difficulty}`;
+    this.ghostRec = new GhostRecorder();
+    const data = loadGhost(this.ghostKey);
+    if (!data) return;
+    const g = new GhostPlayer(data);
+    if (!g.valid) return;
+    this.ghost = g;
+    const model = bikeById(g.bike);
+    const bike = new Bike(model.spec);
+    bike.reset(this.world, this.startX);
+    bike.invulnerable = true;
+    this.opponents.push({
+      name: 'Fantôme',
+      level: 0,
+      model,
+      bike,
+      look: { jersey: '#bfe8ff', accent: '#e8f7ff', helmet: '#ffffff', number: '★' },
+      lane: 0.45,
+      finished: false,
+      finishTime: 0,
+      crashTimer: 0,
+      ai: { rng: new Rng(7), noise: 0, delayed: 0, hesitate: 0, stuck: 0, lastX: 0 },
+      remote: true,
+      netId: 'ghost',
+      ghost: true,
+      mxN: 0,
+      mxLean: 0,
+    });
+    this.stepGhost(0);
+  }
+
+  /** The ghost rider takes the recorded pose for the current clock. */
+  private stepGhost(dt: number): void {
+    const o = this.ghost && this.opponents.find((q) => q.ghost);
+    if (!o || !this.ghost) return;
+    const p = this.ghost.poseAt(this.clock);
+    const b = o.bike;
+    if (dt > 0) {
+      b.vx = (p.x - b.x) / dt;
+      b.vy = (p.y - b.y) / dt;
+      const roll = (p.x - b.x) / b.rear.radius;
+      b.rear.angle += roll;
+      b.front.angle += roll;
+    }
+    b.x = p.x;
+    b.y = p.y;
+    b.angle = p.a;
+    b.lean = p.ln;
+    b.rear.s = p.rs;
+    b.front.s = p.fs;
+    b.rear.compression = p.rc;
+    b.front.compression = p.fc;
+    b.grounded = p.g;
+    b.rear.contact = b.front.contact = p.g;
+    b.updateWheelPositions();
+    o.mxN = p.mxN;
+    o.mxLean = p.mxLean;
+    o.crashTimer = p.cr ? 1 : 0;
+    o.finished = this.clock >= this.ghost.duration;
+  }
+
+  /** At the finish line: the run becomes the ghost if it beats the stored one. */
+  private saveGhost(): void {
+    if (!this.ghostRec || this.ghostRec.length < 10) return;
+    this.ghostRec.sample(this.clock + 1e-6, this.bike, this.mxN, this.mxLean, false);
+    this.ghostBeaten = offerGhost(this.ghostKey, this.ghostRec.toData(this.chrono, this.model.id));
+    this.ghostRec = null;
   }
 
   consumeEvents(): GameEvents {
@@ -540,6 +624,8 @@ export class Game {
     }
     this.collectCoins();
     if (this.circuit && !this.finished) this.clock += dt;
+    if (this.ghostRec && !this.finished) this.ghostRec.sample(this.clock, this.bike, this.mxN, this.mxLean, this.crashTimer > 0);
+    this.stepGhost(dt);
 
     // ---- mode rules
     if (this.mode === 'cruising') {
@@ -733,7 +819,9 @@ export class Game {
     if (this.finished || this.bike.x < this.world.finishX) return;
     this.finished = true;
     const t = this.chrono;
+    this.saveGhost();
     this.popup(this.bike.x + 2, this.bike.y + 3, `ARRIVÉE !  ${fmtClock(t)}`, '#ffd23f');
+    if (this.ghostBeaten && this.ghost) this.popup(this.bike.x + 2, this.bike.y + 2.2, 'FANTÔME BATTU !', '#bfe8ff');
     this.events.finish = 1;
     this.endLater('finish', 1800);
   }
@@ -1046,7 +1134,7 @@ export class Game {
 
   private trailingX(): number {
     let m = Infinity;
-    for (const o of this.opponents) m = Math.min(m, o.bike.x);
+    for (const o of this.opponents) if (!o.ghost) m = Math.min(m, o.bike.x);
     return m;
   }
 

@@ -36,6 +36,8 @@ export interface Opponent {
   mxLean?: number;
   netId?: string;
   outfit?: string;
+  /** v2.93: see-through replay of the player's best run (no physics, no collisions). */
+  ghost?: boolean;
 }
 
 export interface RiderLook {

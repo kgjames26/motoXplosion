@@ -1485,6 +1485,15 @@ button {
 .rider-tag b {
   color: var(--lvl, #ffd23f);
 }
+/* v2.93: the ghost's label, pale and quiet */
+.rider-tag.ghost-tag {
+  background: rgba(20, 40, 60, 0.45);
+  border-style: dashed;
+  opacity: 0.85;
+}
+.rider-tag.ghost-tag b {
+  color: #bfe8ff;
+}
 
 /* ------------------------------------------------------------------ results */
 

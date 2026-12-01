@@ -368,13 +368,15 @@ export class GLRenderer {
         b3 = new Bike3D(o.model, o.look, o.outfit && o.outfit !== 'moto' ? outfitById(o.outfit) : undefined, true);
         b3.lane = -0.25 + o.lane;
         b3.setEnvironment(this.renderer);
+        if (o.ghost) ghostLook(b3.group);
         this.scene.add(b3.group);
         this.rivals.set(o, b3);
         const tag = document.createElement('div');
         tag.className = 'rider-tag';
         tag.style.setProperty('--c', o.look.jersey);
         tag.style.setProperty('--lvl', o.level >= 8 ? '#ff6a5a' : o.level >= 5 ? '#ffd23f' : '#7dff7a');
-        tag.innerHTML = o.remote ? `${o.name}` : `${o.name} <b>Niv.${o.level}</b>`;
+        tag.innerHTML = o.ghost && game.ghost ? `👻 ${o.name} <b>${fmtGhost(game.ghost.time)}</b>` : o.remote ? `${o.name}` : `${o.name} <b>Niv.${o.level}</b>`;
+        if (o.ghost) tag.classList.add('ghost-tag');
         this.tagLayer.appendChild(tag);
         this.tags.set(o, tag);
       }
@@ -1238,4 +1240,28 @@ function desertBackdrop(): { tex: THREE.Texture; aspect: number; horizon: number
   t.wrapS = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
   return { tex: t, aspect: (W * 2) / H, horizon: 0.6, sky: '#3d86e0', ground: '#d9a868' };
+}
+
+/** v2.93: the ghost rider is see-through and pale, and never hides the player. */
+function ghostLook(root: THREE.Object3D): void {
+  root.traverse((n) => {
+    const m = n as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.castShadow = false;
+    m.renderOrder = 2;
+    const mats = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => {
+      const c = (x as THREE.Material).clone() as THREE.MeshStandardMaterial;
+      c.transparent = true;
+      c.opacity = 0.38;
+      c.depthWrite = false;
+      if (c.emissive) c.emissive.set('#5fb8ff').multiplyScalar(0.35);
+      return c;
+    });
+    m.material = Array.isArray(m.material) ? mats : mats[0];
+  });
+}
+
+function fmtGhost(t: number): string {
+  const m = Math.floor(t / 60);
+  return `${m}:${(t - m * 60).toFixed(1).padStart(4, '0')}`;
 }
