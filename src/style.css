@@ -4857,7 +4857,7 @@ html.in-app .lvl-ring, html.no-fs-api .lvl-ring { right: calc(var(--u) * 13 + va
 .lvl-ring .lr-bg { fill: none; stroke: rgba(255, 255, 255, .16); stroke-width: 4.2; }
 .lvl-ring .lr-fill { fill: none; stroke: url(#lr-grad); stroke-width: 4.2; stroke-linecap: round; transition: stroke-dashoffset 1.2s cubic-bezier(.3, .9, .3, 1); filter: drop-shadow(0 0 2px rgba(120, 230, 255, .8)); }
 .lvl-ring b { position: absolute; inset: 0; display: grid; place-items: center; font: 900 calc(var(--u) * 6) / 1 'Arial Black', 'Segoe UI', system-ui, sans-serif; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
-.lvl-ring b::before { content: 'NIV'; position: absolute; top: 19%; font: 800 calc(var(--u) * 1.75) 'Segoe UI', system-ui, sans-serif; letter-spacing: .12em; opacity: .7; }
+.lvl-ring b::before { content: var(--niv-label, 'NIV'); position: absolute; top: 19%; font: 800 calc(var(--u) * 1.75) 'Segoe UI', system-ui, sans-serif; letter-spacing: .12em; opacity: .7; }
 .lvl-ring small { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: calc(var(--u) * .3); white-space: nowrap; font: 800 calc(var(--u) * 2.5) 'Segoe UI', system-ui, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #9eeaff; text-shadow: 0 1px 2px #000; }
 .lvl-ring.up { animation: lvl-pop .9s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes lvl-pop { 0% { transform: scale(1); } 35% { transform: scale(1.35); } 100% { transform: scale(1); } }

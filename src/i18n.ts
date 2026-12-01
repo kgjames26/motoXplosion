@@ -130,6 +130,8 @@ function start(d: Record<string, string>): void {
   compile(d);
   walk(document.body);
   document.title = tr(document.title);
+  // texts drawn by the style sheet
+  document.documentElement.style.setProperty('--niv-label', JSON.stringify(tr('NIV')));
   new MutationObserver((list) => {
     for (const m of list) {
       if (m.type === 'characterData') doText(m.target as Text);
