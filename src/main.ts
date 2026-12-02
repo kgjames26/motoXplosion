@@ -796,9 +796,7 @@ function bindSettings(): void {
       for (const o of $('set-mxphys').querySelectorAll('.layout-opt')) o.classList.toggle('selected', o === b);
     });
   }
-  // v3.00: the row says « Language » in the current language, the button shows the language in use
-  const LANG_WORD: Record<string, string> = { fr: 'Langue', en: 'Language', nl: 'Taal', de: 'Sprache', ja: '言語', ko: '언어' };
-  $('set-lang-label').textContent = '🌐 ' + (LANG_WORD[lang] ?? 'Language');
+  // the row is always called LANGUAGE (whatever the language); the button shows the language in use
   $('set-lang').textContent = LANGS.find((l) => l.id === lang)?.name ?? lang;
   $('set-lang').addEventListener('click', () => openLangPicker(false));
   ($('set-vibration') as HTMLInputElement).addEventListener('change', (e) => {
