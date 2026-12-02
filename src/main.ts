@@ -1,6 +1,6 @@
 import { KMH } from './units';
 import './style.css';
-import { firstLaunch, initI18n, openLangPicker, tf, tr } from './i18n';
+import { firstLaunch, initI18n, lang, LANGS, openLangPicker, tf, tr } from './i18n';
 
 // v2.95: the page is translated as it is drawn (French when no other language is chosen)
 void initI18n();
@@ -796,6 +796,10 @@ function bindSettings(): void {
       for (const o of $('set-mxphys').querySelectorAll('.layout-opt')) o.classList.toggle('selected', o === b);
     });
   }
+  // v3.00: the row says « Language » in the current language, the button shows the language in use
+  const LANG_WORD: Record<string, string> = { fr: 'Langue', en: 'Language', nl: 'Taal', de: 'Sprache', ja: '言語', ko: '언어' };
+  $('set-lang-label').textContent = '🌐 ' + (LANG_WORD[lang] ?? 'Language');
+  $('set-lang').textContent = LANGS.find((l) => l.id === lang)?.name ?? lang;
   $('set-lang').addEventListener('click', () => openLangPicker(false));
   ($('set-vibration') as HTMLInputElement).addEventListener('change', (e) => {
     settings.vibration = (e.target as HTMLInputElement).checked;
