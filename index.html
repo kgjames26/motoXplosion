@@ -9,7 +9,7 @@
 // Débloqué pour de bon dans ce navigateur : lancement depuis l'appli (android-app://paquet), adresse ?source=twa,
 // ou code développeur (appui long sur l'icône, « ludogo »). Toujours libre en local. En cas d'erreur, on laisse jouer.
 (function () {
-  var C = {"pkg": "app.vercel.motoxplosion.twa", "name": "MotoXplosion", "icon": "/icons/icon-192.png", "bg": "#1f6fe0", "langs": ["fr", "en"]};
+  var C = {"pkg": "app.vercel.motoxplosion.twa", "name": "MotoXplosion", "icon": "/icons/icon-192.png", "bg": "#1f6fe0", "langs": ["fr", "en", "nl", "de", "ja", "ko"]};
   var K = 'ludogo.licence';
   try {
     var h = location.hostname;
@@ -21,7 +21,7 @@
     }
   } catch (e) { return; }
   document.write('<plaintext style="display:none">'); // le reste de la page (le jeu) n'est ni lu ni lancé
-  var T = {"fr": ["Ce jeu se joue dans son application", "Installe-le depuis Google Play pour y jouer.", "Disponible sur Google Play", "Déjà installé ? Ouvre-le depuis son icône sur ton téléphone ou ta tablette.", "Code développeur"], "en": ["This game is played in its app", "Install it from Google Play to play.", "Get it on Google Play", "Already installed? Open it from its icon on your phone or tablet.", "Developer code"]};
+  var T = {"fr": ["Ce jeu se joue dans son application", "Installe-le depuis Google Play pour y jouer.", "Disponible sur Google Play", "Déjà installé ? Ouvre-le depuis son icône sur ton téléphone ou ta tablette.", "Code développeur"], "en": ["This game is played in its app", "Install it from Google Play to play.", "Get it on Google Play", "Already installed? Open it from its icon on your phone or tablet.", "Developer code"], "nl": ["Dit spel speel je in de app", "Installeer het via Google Play om te spelen.", "Ontdek het op Google Play", "Al geïnstalleerd? Open het via het pictogram op je telefoon of tablet.", "Developer code"], "de": ["Dieses Spiel spielt man in seiner App", "Installiere es über Google Play, um zu spielen.", "Jetzt bei Google Play", "Schon installiert? Öffne es über sein Symbol auf deinem Handy oder Tablet.", "Developer code"], "ja": ["このゲームはアプリであそびます", "Google Play からインストールしてね。", "Google Play で手に入れよう", "インストールずみ？スマホやタブレットのアイコンからひらいてね。", "Developer code"], "ko": ["이 게임은 앱에서 플레이해요", "Google Play에서 설치하고 플레이하세요.", "Google Play에서 다운로드", "이미 설치했나요? 휴대폰이나 태블릿의 아이콘을 눌러 열어 보세요.", "Developer code"]};
   var l = (navigator.language || 'fr').slice(0, 2);
   var t = T[l] || T[C.langs.indexOf('en') >= 0 && l !== 'fr' ? 'en' : 'fr'];
   function show() {
