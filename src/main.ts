@@ -7,7 +7,7 @@ void initI18n();
 if (firstLaunch()) setTimeout(() => openLangPicker(true), 300);
 import { Audio } from './audio/audio';
 import { loadAssets } from './assets';
-import { Game, setMxPhysics } from './game';
+import { Game } from './game';
 import { GLRenderer } from './gl/glRenderer';
 import { loadSettings, saveSettings, Layout, Quality, KEY_ACTIONS, DEFAULT_KEYS, keyLabel } from './settings';
 import type { KeyAction } from './settings';
@@ -57,7 +57,6 @@ const $ = (id: string) => document.getElementById(id)!;
 bootProgress(0.3, 'Préparation du jeu');
 
 const settings = loadSettings();
-setMxPhysics(settings.gameplay !== 'ancien');
 settings.layout = 'gauche'; // v2.31: no left-handed layout any more
 const profile = loadProfile();
 // the home screen opens on a circuit mode (cruising has its own big button)
@@ -685,8 +684,6 @@ function openSettings(from: ScreenName): void {
   $('set-music-v').textContent = m.value;
   $('set-sfx-v').textContent = s.value;
   ($('set-vibration') as HTMLInputElement).checked = settings.vibration;
-  for (const b of $('set-mxphys').querySelectorAll('.layout-opt')) b.classList.toggle('selected', (b as HTMLElement).dataset.phys === settings.gameplay);
-  setMxPhysics(settings.gameplay !== 'ancien');
   ($('set-pseudo') as HTMLInputElement).value = settings.pseudo;
   applyLayout(settings.layout);
   applyQuality(settings.quality);
@@ -788,14 +785,15 @@ function bindSettings(): void {
     mp.multi?.updateProfile(settings.pseudo.trim() || 'Pilote', MULTI_BIKE.id, profile.outfit);
     updateBest();
   });
-  for (const b of $('set-mxphys').querySelectorAll('.layout-opt')) {
+  for (const b of $('set-fps').querySelectorAll('.layout-opt')) {
     b.addEventListener('click', () => {
-      settings.gameplay = (b as HTMLElement).dataset.phys === 'ancien' ? 'ancien' : 'nouveau';
+      const v = (b as HTMLElement).dataset.fps;
+      settings.fps = v === '60' || v === '30' ? v : 'auto';
       saveSettings(settings);
-      setMxPhysics(settings.gameplay !== 'ancien');
-      for (const o of $('set-mxphys').querySelectorAll('.layout-opt')) o.classList.toggle('selected', o === b);
+      showFps();
     });
   }
+  showFps();
   // the row is always called LANGUAGE (whatever the language); the button shows the language in use
   $('set-lang').textContent = LANGS.find((l) => l.id === lang)?.name ?? lang;
   $('set-lang').addEventListener('click', () => openLangPicker(false));
@@ -1662,7 +1660,53 @@ Promise.all([assetsReady, posterReady])
 // ---------------------------------------------------------------- loop
 let last = performance.now();
 let prevNow = last;
+// v2.102: frames capped at 60 per second, or 30 on a weaker device ('auto'), or as the player chose
+const FPS_WEAK_KEY = 'mx.fps.weak';
+let fpsWeak = (() => {
+  try {
+    const st = localStorage.getItem(FPS_WEAK_KEY);
+    if (st !== null) return st === '1';
+  } catch {
+    /* ignore */
+  }
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  return (navigator.hardwareConcurrency || 8) <= 4 && mem <= 3;
+})();
+let lastDraw = 0;
+let slowRide = 0;
+let rideTime = 0;
+function fpsCap(): number {
+  if (settings.fps === '60') return 60;
+  if (settings.fps === '30') return 30;
+  return fpsWeak ? 30 : 60;
+}
+function showFps(): void {
+  for (const o of $('set-fps').querySelectorAll('.layout-opt')) o.classList.toggle('selected', (o as HTMLElement).dataset.fps === settings.fps);
+}
+/** Auto: a device that cannot hold 60 even at the lowest resolution rides at a steady 30 from then on. */
+function watchFps(frameDt: number): void {
+  if (settings.fps !== 'auto' || fpsWeak) return;
+  rideTime += frameDt;
+  if (frameDt > 1 / 42) slowRide += frameDt;
+  if (rideTime < 12) return;
+  if (slowRide / rideTime > 0.5) {
+    fpsWeak = true;
+    try {
+      localStorage.setItem(FPS_WEAK_KEY, '1');
+    } catch {
+      /* ignore */
+    }
+  }
+  rideTime = slowRide = 0;
+}
+
 function frame(now: number): void {
+  const cap = fpsCap();
+  if (now - lastDraw < 1000 / cap - 2) {
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastDraw = now;
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   controls.update(dt);
@@ -1737,7 +1781,10 @@ function frame(now: number): void {
   const running = game.state === 'playing' && (!game.usesEnergy || game.fuel > 0);
   audio.engine(game.bike.rpm, running ? game.input.throttle : 0, game.state === 'playing' ? game.bike.speed : 0, running);
   if (game.state !== 'paused') renderer.render(game, dt);
-  if (game.state === 'playing') renderer.adapt((now - prevNow) / 1000);
+  if (game.state === 'playing') {
+    renderer.adapt((now - prevNow) / 1000, cap);
+    watchFps((now - prevNow) / 1000);
+  }
   prevNow = now;
   if (game.state === 'playing') hud.update(game);
   requestAnimationFrame(frame);

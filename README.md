@@ -55,6 +55,10 @@ sept motos à gagner au garage.
 | **Enduro** | **30 circuits par monde** avec une **ligne d'arrivée** (1,3 à 2,8 km) : **grosses collines** à monter et à descendre sans tomber (6 à 20 m, types mélangés, souvent un passage plus raide dès les premiers circuits, bosses sur les pentes), racines, troncs, gués ; chrono (plus d'essence ni d'eau) | prime de fin de circuit + médailles |
 | **Course** | **30 circuits par monde** contre **7 pilotes**, chacun jouable en **Facile, Moyen ou Difficile**. Tracés **35 % plus relevés** qu'en cruising (sauts, doubles, berms, whoops), départ arrêté (3-2-1-GO), classement en direct | prix selon la place × circuit × difficulté + médailles |
 
+### v2.102 — images par seconde, un seul gameplay
+- **Images par seconde** dans les Paramètres : Auto (par défaut : 60, ou 30 sur un appareil moins puissant), 60 ou 30. Auto passe à 30 d'emblée sur un petit appareil (4 cœurs et 3 Go ou moins), ou après 12 s de course sous ~42 images/s ; c'est retenu sur l'appareil. La résolution automatique (`renderer.adapt`) se règle sur la limite choisie.
+- **Ancien gameplay retiré** (et son réglage) : le circuit 3D n'a plus que le gameplay pneus/appui/contre-braquage. Le modèle cinématique ne sert plus que quand le jeu conduit la moto à la place du joueur (`mxGuided`).
+
 ### v2.98 — protection de la version web
 - Protection de la version web (comme Mecha Shark) : ouvert depuis un site, le jeu affiche « Disponible sur Google Play » avec le lien vers sa fiche ; débloqué pour de bon par le lancement depuis l'appli (android-app://paquet), l'adresse ?source=twa ou le code développeur « ludogo » (appui long sur l'icône) ; toujours libre en local ; script en tête de `index.html`.
 

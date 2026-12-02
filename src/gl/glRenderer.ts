@@ -476,11 +476,12 @@ export class GLRenderer {
   private slow = 0;
   private fast = 0;
   private prScale = 1;
-  adapt(frameDt: number): void {
-    if (frameDt > 1 / 45) {
+  adapt(frameDt: number, cap = 60): void {
+    // slow / fast compared with the frame cap (60, or 30 on a weaker device)
+    if (frameDt > 1.33 / cap) {
       this.slow += frameDt;
       this.fast = 0;
-    } else if (frameDt < 1 / 57) {
+    } else if (frameDt < 1.05 / cap) {
       this.fast += frameDt;
       this.slow = Math.max(0, this.slow - frameDt);
     }

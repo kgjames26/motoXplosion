@@ -19,13 +19,10 @@ import { World } from './world/world';
 import { MX_CRUISE_LOOP, MX_ENTRY, MX_HALF_WIDTH, MX_LEN, MX_RUNOFF, mxCircuit, mxPose, setMxCircuit, type MxPose } from './mx/track';
 
 /**
- * v2.53 — handling of the 3D circuit. "Ancienne" keeps the v2.50 model in Game.mxLateralLegacy.
- * "Nouveau gameplay" is the tyre and roll model in physics/glisse.ts. Nothing else reads it.
+ * Handling of the 3D circuit: the tyre and roll model in physics/glisse.ts (v2.53). The old v2.50
+ * kinematic model and its setting were removed in v2.102; Game.mxGuided only drives the bike when the
+ * game rides it for the player (countdown, crash, finish, automatic lanes).
  */
-export let USE_NEW_MX_PHYSICS = true; // "nouveau gameplay" is the default
-export function setMxPhysics(on: boolean): void {
-  USE_NEW_MX_PHYSICS = on;
-}
 export const MX_WHEELBASE = 1.48;
 
 /** v2.26 motocross events: one lap against the clock, flips on half a lap, 2-lap race. */
@@ -1235,9 +1232,9 @@ export class Game {
       // follow the centre line: the yaw rate the track asks for, plus a pull back to the middle
       const want = pose.k * v + (-this.mxPsi * 2.4 - this.mxN * 0.35) * Math.min(1, v / 4);
       stick = clamp(want / vEff / kMax, -1, 1);
-    } else if (!this.multi) stick = this.mxAssist(stick, pose, v, vEff, kMax, G);
+    } else if (!this.multi) stick = this.mxAssist(stick, pose, v, G);
     const autoRide = this.mxAuto || this.crashTimer > 0 || this.finished || this.countdown > 0;
-    if (USE_NEW_MX_PHYSICS && !autoRide) {
+    if (!autoRide) {
       if (!this.mxNewOn) {
         // hand over from the kinematic model: body on the path, no slip yet
         this.mxBody = this.mxPsi;
@@ -1250,7 +1247,7 @@ export class Game {
     } else {
       if (this.mxNewOn) this.mxSlideF = this.mxSlideR = this.mxSpin = 0;
       this.mxNewOn = false;
-      this.mxLateralLegacy(b, pose, v, vEff, G, stick * kMax, dt);
+      this.mxGuided(b, pose, v, vEff, G, stick * kMax, dt);
     }
     this.mxN += v * Math.sin(this.mxPsi) * dt;
     // riding off line or across the track covers less of it
@@ -1284,11 +1281,10 @@ export class Game {
   }
 
   /**
-   * v2.50 handling of the 3D circuit, kept as it was (settings: "Gameplay circuit 3D: ancien").
-   * Kinematic: the bike goes where the lean points it, the slides only bend the path a little.
-   * Also used whenever the bike is driven for the player (countdown, crash, cruising lanes).
+   * Kinematic steering (the v2.50 model), used only when the game drives the bike for the player
+   * (countdown, crash, finish, cruising lanes): the bike goes where the lean points it.
    */
-  private mxLateralLegacy(b: Bike, pose: MxPose, v: number, vEff: number, G: number, kCmd: number, dt: number): void {
+  private mxGuided(b: Bike, pose: MxPose, v: number, vEff: number, G: number, kCmd: number, dt: number): void {
     const WHEELBASE = MX_WHEELBASE;
 
     // lean follows the stick (quicker to pick the bike up than to throw it in)
@@ -1429,7 +1425,7 @@ export class Game {
    * small pull back towards the middle. It fades as the player steers harder, so the player
    * always has the last word; on a straight in the middle of the track it does nothing.
    */
-  private mxAssist(stick: number, pose: MxPose, v: number, vEff: number, kMax: number, G: number): number {
+  private mxAssist(stick: number, pose: MxPose, v: number, G: number): number {
     if (v < 2 || !this.bike.grounded) return stick;
     // part of the bend
     let r = pose.k * v * 0.25;
@@ -1438,11 +1434,8 @@ export class Game {
     const edge = clamp((Math.abs(n) - MX_HALF_WIDTH * 0.45) / (MX_HALF_WIDTH * 0.5), 0, 1);
     if (edge > 0 && (Math.sign(this.mxPsi) === Math.sign(n) || Math.abs(this.mxPsi) < 0.04)) r += edge * 0.5 * (-this.mxPsi * 2.4 - n * 0.3) * Math.min(1, v / 4);
     // yaw rate → stick, in the model that is running
-    let a: number;
-    if (USE_NEW_MX_PHYSICS) {
-      const phiMax = Math.atan(clamp(this.mxMu * 0.98, 0.32, 1.15));
-      a = Math.atan((r * v) / G) / phiMax;
-    } else a = r / vEff / kMax;
+    const phiMax = Math.atan(clamp(this.mxMu * 0.98, 0.32, 1.15));
+    let a = Math.atan((r * v) / G) / phiMax;
     a = clamp(a, -0.3, 0.3) * (1 - 0.5 * Math.abs(stick));
     return clamp(stick + a, -1, 1);
   }
