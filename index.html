@@ -3,6 +3,56 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<script>
+// Protection de la version web (même principe que Mecha Shark) : le jeu se joue dans son application Play Store.
+// Ouvert depuis un site web, il affiche « Disponible sur Google Play » avec le lien vers sa fiche.
+// Débloqué pour de bon dans ce navigateur : lancement depuis l'appli (android-app://paquet), adresse ?source=twa,
+// ou code développeur (appui long sur l'icône, « ludogo »). Toujours libre en local. En cas d'erreur, on laisse jouer.
+(function () {
+  var C = {"pkg": "app.vercel.motoxplosion.twa", "name": "MotoXplosion", "icon": "/icons/icon-192.png", "bg": "#1f6fe0", "langs": ["fr", "en"]};
+  var K = 'ludogo.licence';
+  try {
+    var h = location.hostname;
+    if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.local$/.test(h)) return;
+    if (localStorage.getItem(K) === '1') return;
+    if (document.referrer.indexOf('android-app://' + C.pkg) === 0 || /[?&]source=twa(&|$)/.test(location.search)) {
+      localStorage.setItem(K, '1');
+      return;
+    }
+  } catch (e) { return; }
+  document.write('<plaintext style="display:none">'); // le reste de la page (le jeu) n'est ni lu ni lancé
+  var T = {"fr": ["Ce jeu se joue dans son application", "Installe-le depuis Google Play pour y jouer.", "Disponible sur Google Play", "Déjà installé ? Ouvre-le depuis son icône sur ton téléphone ou ta tablette.", "Code développeur"], "en": ["This game is played in its app", "Install it from Google Play to play.", "Get it on Google Play", "Already installed? Open it from its icon on your phone or tablet.", "Developer code"]};
+  var l = (navigator.language || 'fr').slice(0, 2);
+  var t = T[l] || T[C.langs.indexOf('en') >= 0 && l !== 'fr' ? 'en' : 'fr'];
+  function show() {
+    var url = 'https://play.google.com/store/apps/details?id=' + C.pkg;
+    document.title = C.name;
+    document.body.setAttribute('style', 'margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:' + C.bg + ';font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;text-align:center');
+    document.body.innerHTML = '<div style="max-width:420px;padding:28px">' +
+      '<img id="lg-ico" src="' + C.icon + '" alt="" width="112" height="112" style="border-radius:24px;box-shadow:0 8px 30px rgba(0,0,0,.35);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none" draggable="false">' +
+      '<h1 style="font-size:26px;margin:18px 0 6px">' + C.name + '</h1>' +
+      '<p style="font-size:17px;margin:0 0 4px;opacity:.95">' + t[0] + '</p>' +
+      '<p style="font-size:15px;margin:0 0 22px;opacity:.8">' + t[1] + '</p>' +
+      '<a href="' + url + '" target="_blank" rel="noopener" style="display:inline-block;background:#fff;color:#111;text-decoration:none;font-weight:700;font-size:17px;padding:14px 26px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.3)">&#9654;&nbsp; ' + t[2] + '</a>' +
+      '<p style="font-size:13px;margin:22px 0 0;opacity:.7">' + t[3] + '</p></div>';
+    var ico = document.getElementById('lg-ico'), tm = 0;
+    var stop = function () { clearTimeout(tm); };
+    ico.addEventListener('pointerdown', function () {
+      tm = setTimeout(function () {
+        var c = prompt(t[4]);
+        if (c && c.trim().toLowerCase() === 'ludogo') {
+          try { localStorage.setItem(K, '1'); } catch (e) {}
+          location.reload();
+        }
+      }, 900);
+    });
+    ico.addEventListener('pointerup', stop);
+    ico.addEventListener('pointerleave', stop);
+    ico.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
+})();
+</script>
     <meta name="theme-color" content="#2a1c18" />
     <meta name="description" content="MotoXplosion — cruising motocross infini en 2,5D cel-shading." />
     <meta name="mobile-web-app-capable" content="yes" />

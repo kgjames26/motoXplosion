@@ -55,6 +55,9 @@ sept motos à gagner au garage.
 | **Enduro** | **30 circuits par monde** avec une **ligne d'arrivée** (1,3 à 2,8 km) : **grosses collines** à monter et à descendre sans tomber (6 à 20 m, types mélangés, souvent un passage plus raide dès les premiers circuits, bosses sur les pentes), racines, troncs, gués ; chrono (plus d'essence ni d'eau) | prime de fin de circuit + médailles |
 | **Course** | **30 circuits par monde** contre **7 pilotes**, chacun jouable en **Facile, Moyen ou Difficile**. Tracés **35 % plus relevés** qu'en cruising (sauts, doubles, berms, whoops), départ arrêté (3-2-1-GO), classement en direct | prix selon la place × circuit × difficulté + médailles |
 
+### v2.98 — protection de la version web
+- Protection de la version web (comme Mecha Shark) : ouvert depuis un site, le jeu affiche « Disponible sur Google Play » avec le lien vers sa fiche ; débloqué pour de bon par le lancement depuis l'appli (android-app://paquet), l'adresse ?source=twa ou le code développeur « ludogo » (appui long sur l'icône) ; toujours libre en local ; script en tête de `index.html`.
+
 ### v2.93 — le fantôme de ton meilleur passage
 - En **Enduro** (chaque circuit, chaque monde, chaque difficulté) et en **contre-la-montre du circuit motocross** (chaque circuit), en solo : ton meilleur passage est enregistré (10 poses par seconde) et rejoué par une **moto transparente bleutée** étiquetée « 👻 Fantôme » avec son temps. Il ne touche rien et ne gêne rien : il montre seulement où tu étais, à la même seconde du chrono, lors de ton meilleur passage. Battu à l'arrivée → « FANTÔME BATTU ! » et ton nouveau passage devient le fantôme.
 - Code : `src/ghost.ts` (enregistrement, lecture interpolée, stockage compact dans le téléphone, 40 fantômes au plus, les circuits joués il y a le plus longtemps partent en premier), branché dans `Game.setupGhost` / `stepGhost` / `saveGhost` ; rendu transparent dans `glRenderer.ts` (`ghostLook`). Jamais en multijoueur ni en course.
