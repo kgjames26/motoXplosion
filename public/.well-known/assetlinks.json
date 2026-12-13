@@ -1,1 +1,17 @@
-[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"app.vercel.motoxplosion.twa","sha256_cert_fingerprints":["F6:E2:EE:CB:BF:09:36:2F:83:61:88:C4:2E:55:C5:67:84:0A:47:CF:4E:A5:5F:F7:21:38:61:A0:B3:77:7C:13","7D:DF:CA:CB:87:3A:FA:47:67:EA:B6:B1:D4:F5:6C:83:A3:A0:8B:57:51:A6:CD:AE:7C:D9:57:CD:B7:3E:3D:A6"]}}]
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.motoxplosion.twa",
+      "sha256_cert_fingerprints": [
+        "F6:E2:EE:CB:BF:09:36:2F:83:61:88:C4:2E:55:C5:67:84:0A:47:CF:4E:A5:5F:F7:21:38:61:A0:B3:77:7C:13",
+        "7D:DF:CA:CB:87:3A:FA:47:67:EA:B6:B1:D4:F5:6C:83:A3:A0:8B:57:51:A6:CD:AE:7C:D9:57:CD:B7:3E:3D:A6",
+        "C0:29:E4:BD:BD:C3:26:32:6A:57:4E:0F:5D:0A:79:C3:2C:C7:4E:CB:7E:97:D5:27:4E:2E:20:6C:D2:2D:A5:94",
+        "88:C6:CF:C3:83:98:4B:CF:D3:DE:45:61:F7:99:2C:61:13:5E:2E:65:87:4F:EF:0A:DA:FE:56:18:0C:08:22:1C"
+      ]
+    }
+  }
+]
