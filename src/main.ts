@@ -891,18 +891,10 @@ async function immersive(): Promise<void> {
  * return brings it back. In the Play Store app this happens only when the page really lost height.
  */
 let fsBeforeHide = false;
-const viewportShrunk = () => innerHeight < Math.min(screen.width, screen.height) - 4;
 function restoreFullscreen(): void {
-  if (IN_APP) {
-    if (isFullscreen() || !viewportShrunk()) return;
-    const el = document.documentElement as FsEl;
-    try {
-      const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen?.();
-      void p?.catch(() => {});
-    } catch {
-      /* refused */
-    }
-  } else if (!isFullscreen()) void immersive();
+  // In the installed app the manifest keeps it fullscreen: no browser request (it showed Chrome's
+  // "swipe to exit" banner), only a resize, like Golden Run.
+  if (!IN_APP && !isFullscreen()) void immersive();
   setTimeout(() => renderer.resize(), 400);
 }
 document.addEventListener('visibilitychange', () => {
