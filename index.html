@@ -3,6 +3,74 @@
   <head>
     <meta charset="UTF-8" />
 <meta name="google" content="notranslate">
+<script>
+// Mise à jour (même système dans tous les jeux de Ludo publiés sur le Play Store) :
+// 1. au lancement, le jeu demande tout de suite s'il existe une nouvelle version ;
+// 2. si elle arrive pendant les premières secondes (encore à l'accueil), le jeu se recharge dessus,
+//    jamais plus tard (pas de rechargement en pleine partie : elle sera là au lancement suivant) ;
+// 3. deux touchers rapides sur le numéro de version forcent la mise à jour : on oublie l'ancienne
+//    version gardée sur le téléphone et on recharge tout depuis Internet (sauvegardes intactes).
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  var CIBLE = '#version, #splash-version, #set-version';           // où se trouve le numéro de version à l'écran
+  var debut = Date.now(), avaitSW = !!navigator.serviceWorker.controller;
+  var principal = window.top === window;
+  var recharger = function () {
+    if (window._reloading) return;
+    window._reloading = true;
+    try { window.top.location.reload(); } catch (e) { location.reload(); }
+  };
+  var activer = function (r) {
+    if (r && r.waiting && Date.now() - debut < 10000) r.waiting.postMessage({ type: 'SKIP_WAITING' });
+  };
+  if (principal) {
+    addEventListener('load', function () {
+      navigator.serviceWorker.getRegistration().then(function (r) {
+        if (!r) return;
+        r.addEventListener('updatefound', function () {
+          var w = r.installing;
+          if (w) w.addEventListener('statechange', function () { if (w.state === 'installed') activer(r); });
+        });
+        activer(r);
+        return r.update();
+      }).catch(function () {});
+    });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (avaitSW && Date.now() - debut < 10000) recharger();
+    });
+  }
+  if (!CIBLE) return;
+  var forcer = function () {
+    if (window._reloading) return;
+    var m = document.createElement('div');
+    m.textContent = '⟳';
+    m.setAttribute('style', 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2147483647;' +
+      'font:700 48px/1 system-ui,sans-serif;color:#fff;background:rgba(0,0,0,.6);border-radius:50%;' +
+      'width:84px;height:84px;display:flex;align-items:center;justify-content:center;pointer-events:none');
+    (document.body || document.documentElement).appendChild(m);
+    // Hors connexion : on ne jette rien, on recharge seulement.
+    fetch('./?maj=' + Date.now(), { cache: 'no-store' }).then(function (rep) {
+      if (!rep.ok) throw new Error('réseau');
+      return navigator.serviceWorker.getRegistrations().then(function (rs) {
+        return Promise.all(rs.map(function (r) { return r.unregister(); }));
+      }).then(function () {
+        return window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }) : 0;
+      });
+    }).catch(function () {}).then(function () { setTimeout(recharger, 300); });
+  };
+  var dernier = 0;
+  addEventListener('pointerup', function (e) {
+    var els = document.querySelectorAll(CIBLE), touche = false;
+    for (var i = 0; i < els.length && !touche; i++) {
+      var b = els[i].getBoundingClientRect();
+      touche = b.width > 0 && e.clientX >= b.left - 16 && e.clientX <= b.right + 16 && e.clientY >= b.top - 16 && e.clientY <= b.bottom + 16;
+    }
+    if (!touche) return;
+    var n = Date.now();
+    if (n - dernier < 600) { dernier = 0; forcer(); } else dernier = n;
+  }, true);
+})();
+</script>
     <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
 <script>
 // Protection de la version web (même principe que Mecha Shark) : le jeu se joue dans son application Play Store.
